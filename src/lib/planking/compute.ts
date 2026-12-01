@@ -8,6 +8,8 @@
  * Если w_i > w, N реек не закрывают обвод — нужны вставки (stealers).
  * Если w_i < minWidth, предлагается выпустить часть реек (drop-planks).
  *
+ * Расстояния между шпангоутами — см. resolveSpacings.
+ *
  * Недостающие L_i интерполируются по опорным точкам: первый и последний
  * шпангоуты, мидель и любые другие измеренные шпангоуты. Константы корпуса
  * используются только для оценки длины корпуса и эскиза сечений.
@@ -24,6 +26,7 @@ import type {
     PlankingIssue,
     PlankingResult,
     SectionEstimate,
+    SpacingResult,
 } from './types.ts';
 
 /** Допуск сравнения, мм. Защищает ceil и сравнения от ошибок округления. */
@@ -54,15 +57,122 @@ export function estimateSection(length: number, constants: PlankingConstants): S
     return { beam: constants.a * length, depth: constants.b * length };
 }
 
-/** Положения шпангоутов вдоль киля, x_1 = 0. */
-export function framePositions(frameCount: number, spacing: PlankingInput['spacing'], hullLength: number): number[] {
-    if (spacing.mode === 'manual') {
-        const xs = [0];
-        for (const s of spacing.spacings) xs.push(xs[xs.length - 1]! + s);
-        return xs;
+/** Положения шпангоутов вдоль киля по расстояниям между ними, x_1 = 0. */
+export function framePositions(spacings: readonly number[]): number[] {
+    const xs = [0];
+    for (const v of spacings) xs.push(xs[xs.length - 1]! + v);
+    return xs;
+}
+
+/** Введённые расстояния, приведённые к длине n − 1 (null — расчётное). */
+function normalizeSpacings(frameCount: number, spacings: PlankingInput['spacings']): Array<number | null> {
+    const list = spacings ?? [];
+    return Array.from({ length: frameCount - 1 }, (_, j) => list[j] ?? null);
+}
+
+export interface ResolvedSpacings {
+    spacings: SpacingResult[];
+    hullLength: number;
+    hullLengthSource: HullLengthSource;
+    issues: PlankingIssue[];
+}
+
+/**
+ * Расстановка шпангоутов.
+ *
+ * Введённые расстояния не пересчитываются. Расчётные делят остаток длины
+ * корпуса поровну: s = (H − Σ введённых) / k. H — введённая длина или оценка
+ * k_h · L_mid. Если введены все расстояния, H = их сумма.
+ */
+export function resolveSpacings(
+    frameCount: number,
+    spacings: PlankingInput['spacings'],
+    enteredHullLength: number | null | undefined,
+    midshipLength: number,
+    constants: PlankingConstants,
+): ResolvedSpacings {
+    const issues: PlankingIssue[] = [];
+    const gaps = normalizeSpacings(frameCount, spacings);
+    const entered = gaps.filter((v): v is number => v !== null);
+    const enteredSum = entered.reduce((sum, v) => sum + v, 0);
+    const computedCount = gaps.length - entered.length;
+    const hasEnteredHull = isPositive(enteredHullLength);
+
+    let hullLength: number;
+    let hullLengthSource: HullLengthSource;
+    let computedValue = 0;
+
+    if (computedCount === 0) {
+        hullLength = enteredSum;
+        hullLengthSource = 'spacings';
+        if (hasEnteredHull && Math.abs(enteredHullLength - hullLength) / hullLength > HULL_MISMATCH_TOLERANCE) {
+            issues.push({
+                severity: 'warning',
+                code: 'hull_length_mismatch',
+                message: `All spacings are entered; their sum ${hullLength} mm is used instead of the entered hull length ${enteredHullLength} mm.`,
+                field: 'hullLength',
+            });
+        }
+    } else if (hasEnteredHull) {
+        hullLength = enteredHullLength;
+        hullLengthSource = 'entered';
+        const remainder = hullLength - enteredSum;
+        if (remainder <= EPS) {
+            issues.push({
+                severity: 'error',
+                code: 'spacing_exceeds_hull_length',
+                message: `Entered spacings (${enteredSum} mm) leave no room within the hull length ${hullLength} mm.`,
+                field: 'hullLength',
+            });
+        } else {
+            computedValue = remainder / computedCount;
+        }
+    } else {
+        const estimate = estimateHullLength(midshipLength, constants);
+        const remainder = estimate - enteredSum;
+        if (entered.length > 0 && remainder <= EPS) {
+            computedValue = enteredSum / entered.length;
+            hullLength = enteredSum + computedValue * computedCount;
+            hullLengthSource = 'spacings';
+            issues.push({
+                severity: 'warning',
+                code: 'hull_length_estimate_too_short',
+                message: `Estimated hull length ${estimate.toFixed(1)} mm is shorter than the entered spacings; the remaining spacings use their mean. Enter the hull length.`,
+                field: 'hullLength',
+            });
+        } else {
+            hullLength = estimate;
+            hullLengthSource = 'estimated';
+            computedValue = remainder / computedCount;
+            issues.push({
+                severity: 'info',
+                code: 'hull_length_estimated',
+                message: 'Hull length is estimated from the midship length; enter it or the frame spacings for accurate positions.',
+                field: 'hullLength',
+            });
+        }
     }
-    const step = hullLength / (frameCount - 1);
-    return Array.from({ length: frameCount }, (_, i) => i * step);
+
+    if (entered.length > 0 && computedCount > 0 && computedValue > 0) {
+        const mean = enteredSum / entered.length;
+        if (computedValue < mean / 2 || computedValue > mean * 2) {
+            issues.push({
+                severity: 'warning',
+                code: 'computed_spacing_outlier',
+                message: `Computed spacing ${computedValue.toFixed(1)} mm differs strongly from the entered mean ${mean.toFixed(1)} mm; check the hull length.`,
+                field: 'spacings',
+            });
+        }
+    }
+
+    return {
+        spacings: gaps.map((v) =>
+            v === null ? { value: computedValue, source: 'computed' } : { value: v, source: 'entered' },
+        ),
+        hullLength,
+        hullLengthSource,
+        issues,
+    };
 }
 
 /** Проверка входных данных. Возвращает все найденные ошибки. */
@@ -126,22 +236,24 @@ export function validate(input: PlankingInput): PlankingIssue[] {
         }
     }
 
-    if (input.spacing.mode === 'manual') {
-        const spacings = input.spacing.spacings;
-        if (nValid && spacings.length !== n - 1) {
-            error('spacing_count_mismatch', `Manual spacing needs ${n - 1} values, got ${spacings.length}.`, {
-                field: 'spacing',
-            });
-        }
-        spacings.forEach((s, i) => {
-            if (!isPositive(s)) {
-                error('spacing_invalid', `Spacing between frames ${i + 1} and ${i + 2} must be positive.`, {
-                    field: 'spacing',
-                    frameIndex: i + 1,
-                });
-            }
+    const spacings = input.spacings ?? [];
+    if (nValid && spacings.length > n - 1) {
+        issues.push({
+            severity: 'info',
+            code: 'spacing_truncated',
+            message: `${spacings.length - (n - 1)} spacing value(s) beyond frame ${n} are discarded.`,
+            field: 'spacings',
         });
     }
+    spacings.forEach((v, j) => {
+        if (nValid && j >= n - 1) return;
+        if (v !== null && !isPositive(v)) {
+            error('spacing_invalid', `Spacing between frames ${j + 1} and ${j + 2} must be positive.`, {
+                field: 'spacings',
+                frameIndex: j + 1,
+            });
+        }
+    });
 
     if (input.hullLength !== undefined && input.hullLength !== null && !isPositive(input.hullLength)) {
         error('hull_length_invalid', 'Hull length must be a positive number.', { field: 'hullLength' });
@@ -173,6 +285,7 @@ function emptyResult(
         hullLengthSource: 'estimated',
         interpolation,
         constants,
+        spacings: [],
         frames: [],
     };
 }
@@ -191,36 +304,13 @@ export function computePlanks(input: PlankingInput): PlankingResult {
     const measured = new Map(input.measurements.map((m) => [m.index, m.length]));
     const midLength = measured.get(input.midshipIndex)!;
 
-    // Длина корпуса и её источник.
-    let hullLength: number;
-    let hullLengthSource: HullLengthSource;
-    if (input.spacing.mode === 'manual') {
-        hullLength = input.spacing.spacings.reduce((sum, s) => sum + s, 0);
-        hullLengthSource = 'spacings';
-        const entered = input.hullLength;
-        if (isPositive(entered) && Math.abs(entered - hullLength) / hullLength > HULL_MISMATCH_TOLERANCE) {
-            issues.push({
-                severity: 'warning',
-                code: 'hull_length_mismatch',
-                message: `Entered hull length ${entered} mm differs from the sum of spacings ${hullLength} mm; spacings are used.`,
-                field: 'hullLength',
-            });
-        }
-    } else if (isPositive(input.hullLength)) {
-        hullLength = input.hullLength;
-        hullLengthSource = 'entered';
-    } else {
-        hullLength = estimateHullLength(midLength, constants);
-        hullLengthSource = 'estimated';
-        issues.push({
-            severity: 'info',
-            code: 'hull_length_estimated',
-            message: 'Hull length is estimated from the midship length; it affects only the sketch.',
-            field: 'hullLength',
-        });
+    const placement = resolveSpacings(n, input.spacings, input.hullLength, midLength, constants);
+    issues.push(...placement.issues);
+    if (placement.issues.some((i) => i.severity === 'error')) {
+        return emptyResult(input, issues, constants, requested);
     }
-
-    const xs = framePositions(n, input.spacing, hullLength);
+    const { hullLength, hullLengthSource } = placement;
+    const xs = framePositions(placement.spacings.map((g) => g.value));
 
     // Опорные точки и интерполяция.
     const anchors: Point[] = [...measured.entries()]
@@ -321,6 +411,7 @@ export function computePlanks(input: PlankingInput): PlankingResult {
         hullLengthSource,
         interpolation,
         constants,
+        spacings: ok ? placement.spacings : [],
         frames: ok ? frames : [],
     };
 }

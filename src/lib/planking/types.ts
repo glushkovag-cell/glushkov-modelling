@@ -25,10 +25,13 @@ export interface FrameMeasurement {
     length: number;
 }
 
-export type FrameSpacing =
-    | { mode: 'uniform' }
-    /** Расстояния вдоль киля между соседними шпангоутами: n − 1 значений. */
-    | { mode: 'manual'; spacings: number[] };
+/**
+ * Расстояния вдоль киля между соседними шпангоутами: элемент j — между
+ * шпангоутами j + 1 и j + 2. Число — введено вручную и не пересчитывается;
+ * null — расчётное. Отсутствующие элементы считаются расчётными, лишние
+ * отбрасываются с сообщением.
+ */
+export type FrameSpacings = Array<number | null>;
 
 export interface PlankingInput {
     /** Число шпангоутов n, не меньше 3. */
@@ -39,8 +42,9 @@ export interface PlankingInput {
     midshipIndex: number;
     /** Замеры. Обязательны первый, последний шпангоуты и мидель. */
     measurements: FrameMeasurement[];
-    spacing: FrameSpacing;
-    /** Расстояние от первого до последнего шпангоута, мм. Если не задано — оценивается. */
+    /** Пусто или все null — равномерная расстановка. */
+    spacings?: FrameSpacings;
+    /** Расстояние от первого до последнего шпангоута H, мм. Если не задано — оценивается. */
     hullLength?: number | null;
     /** Метод интерполяции; по умолчанию PCHIP. */
     interpolation?: InterpolationMethod;
@@ -58,8 +62,11 @@ export type IssueCode =
     | 'measurement_index_invalid'
     | 'measurement_duplicate'
     | 'measurement_invalid'
-    | 'spacing_count_mismatch'
+    | 'spacing_truncated'
     | 'spacing_invalid'
+    | 'spacing_exceeds_hull_length'
+    | 'hull_length_estimate_too_short'
+    | 'computed_spacing_outlier'
     | 'hull_length_invalid'
     | 'constant_invalid'
     | 'interpolated_nonpositive'
@@ -103,6 +110,14 @@ export interface DropPlankAdvice {
     widthAfterDrop: number;
 }
 
+export interface SpacingResult {
+    /** Расстояние между шпангоутами index и index + 1, мм. */
+    value: number;
+    source: SpacingSource;
+}
+
+export type SpacingSource = 'entered' | 'computed';
+
 export interface FrameResult {
     index: number;
     /** Положение вдоль киля от первого шпангоута, мм. */
@@ -119,6 +134,10 @@ export interface FrameResult {
     dropPlank: DropPlankAdvice | null;
 }
 
+/**
+ * entered — введена вручную; estimated — оценка k_h · L_mid;
+ * spacings — сумма расстояний (все введены или оценка оказалась короче введённых).
+ */
 export type HullLengthSource = 'entered' | 'spacings' | 'estimated';
 
 export interface PlankingResult {
@@ -132,5 +151,7 @@ export interface PlankingResult {
     hullLengthSource: HullLengthSource;
     interpolation: InterpolationMethod;
     constants: PlankingConstants;
+    /** n − 1 расстояний между шпангоутами. */
+    spacings: SpacingResult[];
     frames: FrameResult[];
 }

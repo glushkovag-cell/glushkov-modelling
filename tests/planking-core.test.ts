@@ -8,6 +8,7 @@ import {
     estimateHullLength,
     estimateSection,
     framePositions,
+    resolveSpacings,
     validate,
 } from '../src/lib/planking/compute.ts';
 import type { PlankingInput } from '../src/lib/planking/types.ts';
@@ -25,7 +26,6 @@ const REFERENCE = (): PlankingInput => ({
         { index: 3, length: 48 },
         { index: 5, length: 36 },
     ],
-    spacing: { mode: 'uniform' },
 });
 
 const codes = (input: PlankingInput) => validate(input).map((i) => i.code);
@@ -110,12 +110,8 @@ test('hull length and section estimates use the constants', () => {
 
 // --- Положения шпангоутов ---------------------------------------------------
 
-test('uniform positions span the hull length', () => {
-    assert.deepEqual(framePositions(5, { mode: 'uniform' }, 200), [0, 50, 100, 150, 200]);
-});
-
-test('manual positions accumulate spacings', () => {
-    assert.deepEqual(framePositions(4, { mode: 'manual', spacings: [10, 20, 15] }, 0), [0, 10, 30, 45]);
+test('positions accumulate spacings', () => {
+    assert.deepEqual(framePositions([10, 20, 15]), [0, 10, 30, 45]);
 });
 
 // --- Расчёт реек ------------------------------------------------------------
@@ -171,7 +167,7 @@ test('extra measured frames become anchors', () => {
             { index: 6, length: 50 },
             { index: 9, length: 36 },
         ],
-        spacing: { mode: 'manual', spacings: [5, 5, 5, 5, 5, 5, 5, 5] },
+        spacings: [5, 5, 5, 5, 5, 5, 5, 5],
     };
     const result = computePlanks(input);
     assert.equal(result.ok, true);
@@ -195,8 +191,7 @@ test('a frame longer than midship needs stealers', () => {
             { index: 4, length: 57 },
             { index: 5, length: 36 },
         ],
-        spacing: { mode: 'uniform' },
-    };
+        };
     const result = computePlanks(input);
     assert.equal(result.ok, true);
     assert.equal(result.plankCount, 10);
@@ -247,15 +242,97 @@ test('parabola is used with three anchors and falls back otherwise', () => {
     assert.ok(result.issues.some((i) => i.code === 'parabola_fallback'));
 });
 
-test('manual spacings override an entered hull length with a warning', () => {
-    const input: PlankingInput = {
-        ...REFERENCE(),
-        spacing: { mode: 'manual', spacings: [50, 50, 50, 50] },
-        hullLength: 250,
-    };
-    const result = computePlanks(input);
+test('all spacings entered override an entered hull length with a warning', () => {
+    const result = computePlanks({ ...REFERENCE(), spacings: [50, 50, 50, 50], hullLength: 250 });
     assert.equal(result.hullLength, 200);
+    assert.equal(result.hullLengthSource, 'spacings');
     assert.ok(result.issues.some((i) => i.code === 'hull_length_mismatch'));
+    assert.ok(result.spacings.every((g) => g.source === 'entered'));
+});
+
+// --- Частично ручные расстояния --------------------------------------------
+
+const resolve = (spacings: Array<number | null> | undefined, hull: number | null, mid = 48, n = 6) =>
+    resolveSpacings(n, spacings, hull, mid, DEFAULTS);
+
+test('computed spacings share the remainder of an entered hull length', () => {
+    const first = resolve([null, 30, null, null, 50], 200);
+    assert.deepEqual(first.spacings.map((g) => g.value), [40, 30, 40, 40, 50]);
+    assert.deepEqual(
+        first.spacings.map((g) => g.source),
+        ['computed', 'entered', 'computed', 'computed', 'entered'],
+    );
+    assert.equal(first.hullLengthSource, 'entered');
+
+    // Ввод ещё одного расстояния не меняет уже введённые.
+    const second = resolve([45, 30, null, null, 50], 200);
+    assert.deepEqual(second.spacings.map((g) => g.value), [45, 30, 37.5, 37.5, 50]);
+});
+
+test('no entered spacings means uniform placement', () => {
+    const entered = resolve(undefined, 200);
+    assert.deepEqual(entered.spacings.map((g) => g.value), [40, 40, 40, 40, 40]);
+    const estimated = resolve([], null);
+    assert.equal(estimated.hullLengthSource, 'estimated');
+    estimated.spacings.forEach((g) => close(g.value, (4.47 * 48) / 5));
+    assert.ok(estimated.issues.some((i) => i.code === 'hull_length_estimated'));
+});
+
+test('computed spacings follow the estimate when the hull length is not entered', () => {
+    const result = resolve([40, null, null, null, null], null);
+    const remainder = (4.47 * 48 - 40) / 4;
+    assert.equal(result.spacings[0]!.value, 40);
+    result.spacings.slice(1).forEach((g) => close(g.value, remainder));
+    // Изменение L_mid меняет только расчётные расстояния.
+    const longer = resolve([40, null, null, null, null], null, 60);
+    assert.equal(longer.spacings[0]!.value, 40);
+    close(longer.spacings[1]!.value, (4.47 * 60 - 40) / 4);
+});
+
+test('entered spacings beyond an entered hull length are an error', () => {
+    const result = resolve([100, 100, null, null, null], 200);
+    assert.ok(result.issues.some((i) => i.code === 'spacing_exceeds_hull_length' && i.severity === 'error'));
+    const planks = computePlanks({ ...REFERENCE(), spacings: [100, 100, null], hullLength: 150 });
+    assert.equal(planks.ok, false);
+    assert.equal(planks.frames.length, 0);
+});
+
+test('a too-short estimate falls back to the mean of entered spacings', () => {
+    // Оценка 4,47 · 48 ≈ 214,6 мм меньше суммы введённых 240 мм.
+    const result = resolve([120, 120, null, null, null], null);
+    assert.equal(result.hullLengthSource, 'spacings');
+    assert.deepEqual(result.spacings.map((g) => g.value), [120, 120, 120, 120, 120]);
+    assert.equal(result.hullLength, 600);
+    assert.ok(result.issues.some((i) => i.code === 'hull_length_estimate_too_short'));
+});
+
+test('a computed spacing far from the entered mean is flagged', () => {
+    const result = resolve([45, 45, null, null, null], 100);
+    close(result.spacings[2]!.value, 10 / 3);
+    assert.ok(result.issues.some((i) => i.code === 'computed_spacing_outlier'));
+    const fine = resolve([40, null, null, null, null], 200);
+    assert.ok(!fine.issues.some((i) => i.code === 'computed_spacing_outlier'));
+});
+
+test('extra spacings after a frame-count change are discarded with a notice', () => {
+    const input = { ...REFERENCE(), spacings: [50, 50, 50, 50, 50, 50], hullLength: 200 };
+    const result = computePlanks(input);
+    assert.equal(result.ok, true);
+    assert.equal(result.spacings.length, 4);
+    assert.ok(result.issues.some((i) => i.code === 'spacing_truncated'));
+});
+
+test('a short spacing list is padded with computed values', () => {
+    const result = computePlanks({ ...REFERENCE(), spacings: [20], hullLength: 200 });
+    assert.deepEqual(result.spacings.map((g) => g.value), [20, 60, 60, 60]);
+    assert.deepEqual(result.frames.map((f) => f.x), [0, 20, 80, 140, 200]);
+});
+
+test('frame positions affect interpolated widths', () => {
+    const uniform = computePlanks({ ...REFERENCE(), hullLength: 200 });
+    const shifted = computePlanks({ ...REFERENCE(), spacings: [20, null, null, null], hullLength: 200 });
+    assert.notEqual(uniform.frames[1]!.width, shifted.frames[1]!.width);
+    assert.equal(uniform.frames[0]!.width, shifted.frames[0]!.width);
 });
 
 // --- Проверка ввода --------------------------------------------------------
@@ -291,9 +368,9 @@ test('measurement problems are reported per frame', () => {
     assert.ok(found.some((i) => i.code === 'measurement_invalid' && i.frameIndex === 2));
 });
 
-test('manual spacing must match the frame count', () => {
-    const short = { ...REFERENCE(), spacing: { mode: 'manual', spacings: [10, 10] } } as PlankingInput;
-    assert.ok(codes(short).includes('spacing_count_mismatch'));
-    const zero = { ...REFERENCE(), spacing: { mode: 'manual', spacings: [10, 0, 10, 10] } } as PlankingInput;
-    assert.ok(codes(zero).includes('spacing_invalid'));
+test('entered spacings must be positive', () => {
+    const zero = { ...REFERENCE(), spacings: [10, 0, null, 10] };
+    const found = validate(zero).filter((i) => i.code === 'spacing_invalid');
+    assert.equal(found.length, 1);
+    assert.equal(found[0]!.frameIndex, 2);
 });
