@@ -189,27 +189,36 @@ export function fairCurve(points: readonly Point[], controlPoints?: number): (x:
 }
 
 /**
- * Устойчивая сглаживающая кривая: точки с наибольшими отклонениями от
- * первого приближения отбрасываются (не более 50 % и не более чем до
- * четырёх точек), после чего кривая подбирается заново. Крайние точки
- * сохраняются: они задают оконечности корпуса.
+ * Обвод корпуса по трём обязательным точкам (крайние шпангоуты и мидель).
+ *
+ * Сначала строится кривая по трём обязательным точкам, затем из остальных
+ * замеров остаются только 50 % ближайших к ней — остальные считаются
+ * выбросами и отбрасываются (не больше половины точек). По этому набору
+ * кривая подбирается заново. Обязательные точки входят в набор всегда.
  */
-export function robustFairCurve(points: readonly Point[], maxDropRatio = 0.5): (x: number) => number {
-    const n = points.length;
-    if (n < 5) return fairCurve(points);
-    const first = fairCurve(points);
-    const residuals = points.map((point) => Math.abs(first(point.x) - point.y));
-    const maxResidual = Math.max(...residuals);
-    if (!(maxResidual > 0)) return first;
-
-    const candidates = points
-        .map((_, index) => index)
-        .filter((index) => index > 0 && index < n - 1 && residuals[index]! > maxResidual / 2)
-        .sort((a, b) => residuals[b]! - residuals[a]!);
-    const cap = Math.max(0, Math.min(Math.floor(n * maxDropRatio), n - 4));
-    const drop = new Set(candidates.slice(0, cap));
-    if (drop.size === 0) return first;
-    return fairCurve(points.filter((_, index) => !drop.has(index)));
+export function fairHullCurve(
+    points: readonly Point[],
+    options: { mandatory?: readonly Point[]; keepRatio?: number } = {},
+): (x: number) => number {
+    const sorted = [...points].sort((a, b) => a.x - b.x);
+    if (sorted.length < 5) return fairCurve(sorted);
+    const mandatory = (options.mandatory ?? [sorted[0]!, sorted[sorted.length - 1]!])
+        .slice()
+        .sort((a, b) => a.x - b.x)
+        .filter((point, index, list) => index === 0 || point.x > list[index - 1]!.x);
+    if (mandatory.length < 2) return fairCurve(sorted);
+    const mandatoryX = new Set(mandatory.map((point) => point.x));
+    const base = fairCurve(mandatory);
+    const rest = sorted.filter((point) => !mandatoryX.has(point.x));
+    const ratio = Math.min(1, Math.max(0, options.keepRatio ?? 0.5));
+    const keep = Math.max(0, Math.ceil(rest.length * ratio));
+    const nearest = rest
+        .map((point) => ({ point, deviation: Math.abs(base(point.x) - point.y) }))
+        .sort((a, b) => a.deviation - b.deviation)
+        .slice(0, keep)
+        .map((entry) => entry.point);
+    const kept = [...mandatory, ...nearest].sort((a, b) => a.x - b.x);
+    return fairCurve(kept);
 }
 
 /** Равномерная выборка функции на отрезке, включая концы. */

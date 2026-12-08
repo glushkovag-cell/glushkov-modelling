@@ -12,7 +12,7 @@
 
 import {
     curveOf,
-    robustFairCurve,
+    fairHullCurve,
     inverseLinearMap,
     labelStride,
     linearMap,
@@ -214,8 +214,14 @@ function curveChart(
     const measured = result.frames
         .filter((frame) => frame.source === 'measured')
         .map((frame) => ({ x: frame.x, y: frame.length * halfBeam }));
+    const midshipFrame = result.frames[result.midshipIndex - 1];
+    const mandatory = [
+        measured[0]!,
+        { x: midshipFrame!.x, y: midshipFrame!.length * halfBeam },
+        measured[measured.length - 1]!,
+    ];
     const drawCurve =
-        measured.length >= 4 ? robustFairCurve(measured) : (x: number) => curve(x) * halfBeam;
+        measured.length >= 4 ? fairHullCurve(measured, { mandatory }) : (x: number) => curve(x) * halfBeam;
     const points = sampleCurve(drawCurve, 0, result.hullLength, narrow ? 100 : 170).map((point) => ({
         x: sx(point.x),
         y: sy(point.y),
