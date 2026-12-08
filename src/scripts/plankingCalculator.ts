@@ -23,6 +23,7 @@ import {
     type PlankingFormState,
 } from '../lib/planking/state.ts';
 import type { PlankingConstants, PlankingIssue, PlankingResult } from '../lib/planking/types.ts';
+import { createCharts } from './plankingChart.ts';
 
 const root = document.querySelector<HTMLElement>('[data-planking]');
 if (root) init(root);
@@ -60,6 +61,15 @@ function init(container: HTMLElement): void {
 
     let state: PlankingFormState = exampleState();
     let renderedFrameCount = -1;
+
+    // Диаграммы живут рядом с таблицей: перетаскивание точки на кривой —
+    // такой же ввод замера, как ячейка таблицы.
+    const charts = createCharts(container, {
+        onLengthChange(index, value) {
+            state = setLength(state, index, value);
+            update();
+        },
+    });
 
     // --- Обработчики ----------------------------------------------------
 
@@ -175,6 +185,15 @@ function init(container: HTMLElement): void {
         if (event.target instanceof HTMLInputElement) window.setTimeout(update, 0);
     });
 
+    // Фокус в ячейке таблицы подсвечивает тот же шпангоут на диаграммах.
+    rows.addEventListener('focusin', (event) => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement)) return;
+        const index = Number(input.dataset.index);
+        if (Number.isInteger(index)) charts.select(index);
+    });
+    rows.addEventListener('focusout', () => charts.select(null));
+
     update();
 
     // --- Отрисовка ------------------------------------------------------
@@ -190,6 +209,7 @@ function init(container: HTMLElement): void {
         renderSummary(result);
         renderIssues(result);
         renderRows(result);
+        charts.render(result, state);
     }
 
     /** Значение поля, если пользователь сейчас его не редактирует. */

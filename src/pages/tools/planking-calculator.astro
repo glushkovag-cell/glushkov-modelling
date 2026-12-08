@@ -201,6 +201,97 @@ const newsFlag = hasFreshNews(allNews);
           <div class="pk-summary" data-summary aria-live="polite"></div>
           <ul class="pk-issues" data-issues></ul>
 
+          <section class="pk-charts" data-charts data-active="curve" aria-label="Visualisation">
+            <div class="pk-charts__tabs" role="tablist" aria-label="Visualisation">
+              <button
+                  type="button"
+                  class="pk-charts__tab"
+                  id="pk-tab-curve"
+                  role="tab"
+                  aria-controls="pk-chart-curve"
+                  aria-selected="true"
+                  data-chart-tab="curve"
+              >
+                Girth
+              </button>
+              <button
+                  type="button"
+                  class="pk-charts__tab"
+                  id="pk-tab-plank"
+                  role="tab"
+                  aria-controls="pk-chart-plank"
+                  aria-selected="false"
+                  tabindex="-1"
+                  data-chart-tab="plank"
+              >
+                Plank
+              </button>
+              <button
+                  type="button"
+                  class="pk-charts__tab"
+                  id="pk-tab-layout"
+                  role="tab"
+                  aria-controls="pk-chart-layout"
+                  aria-selected="false"
+                  tabindex="-1"
+                  data-chart-tab="layout"
+              >
+                Layout
+              </button>
+            </div>
+
+            <figure
+                class="pk-chart"
+                id="pk-chart-curve"
+                role="tabpanel"
+                aria-labelledby="pk-tab-curve"
+                data-chart="curve"
+            >
+              <figcaption class="pk-chart__cap">
+                <span class="pk-chart__title">Girth at every frame</span>
+                <span class="pk-chart__hint">
+                  Filled dots are measured, hollow are interpolated. Drag a dot or
+                  use the arrow keys to enter a girth.
+                </span>
+              </figcaption>
+              <div class="pk-chart__plot" data-chart-plot="curve"></div>
+            </figure>
+
+            <figure
+                class="pk-chart"
+                id="pk-chart-plank"
+                role="tabpanel"
+                aria-labelledby="pk-tab-plank"
+                data-chart="plank"
+            >
+              <figcaption class="pk-chart__cap">
+                <span class="pk-chart__title">Plank template</span>
+                <span class="pk-chart__hint">
+                  Solid edge — the plank you cut; dashed — the stock width; hatching —
+                  taper removed. Widths in mm.
+                </span>
+              </figcaption>
+              <div class="pk-chart__plot" data-chart-plot="plank"></div>
+            </figure>
+
+            <figure
+                class="pk-chart"
+                id="pk-chart-layout"
+                role="tabpanel"
+                aria-labelledby="pk-tab-layout"
+                data-chart="layout"
+            >
+              <figcaption class="pk-chart__cap">
+                <span class="pk-chart__title">Plank layout on the hull</span>
+                <span class="pk-chart__hint">
+                  Every line is a plank seam from keel to sheer; hatched zones at the
+                  top need stealers.
+                </span>
+              </figcaption>
+              <div class="pk-chart__plot" data-chart-plot="layout"></div>
+            </figure>
+          </section>
+
           <div class="pk-table-head">
             <h2 class="pk-table-title">Frames</h2>
             <button
@@ -670,6 +761,302 @@ const newsFlag = hasFreshNews(allNews);
     color: #b42318;
   }
 
+  /* --- Диаграммы -------------------------------------------------------- */
+
+  .pk {
+    --pk-warn: #b54708;
+  }
+
+  [data-theme='dark'] .pk {
+    --pk-warn: #e29a57;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .pk {
+      --pk-warn: #e29a57;
+    }
+  }
+
+  .pk-charts {
+    display: grid;
+    gap: 16px;
+    margin-top: 20px;
+  }
+
+  .pk-charts__tabs {
+    display: none;
+  }
+
+  .pk-chart {
+    margin: 0;
+    padding: 14px 16px 6px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+
+  .pk-chart__cap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    margin: 0 0 6px;
+  }
+
+  .pk-chart__title {
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  .pk-chart__hint {
+    max-width: 78ch;
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .pk-chart__plot {
+    position: relative;
+  }
+
+  .pk-chart__svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: pan-y;
+    user-select: none;
+  }
+
+  .pk-chart__empty {
+    margin: 26px 0;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+    text-align: center;
+  }
+
+  .pk-chart__tip {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 7px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    color: var(--color-text);
+    font-size: 0.78rem;
+    line-height: 1.35;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateX(-50%);
+  }
+
+  .pk-chart__tip[hidden] {
+    display: none;
+  }
+
+  .pk-chart__tip strong {
+    font-size: 0.8rem;
+  }
+
+  .pk-chart__tip-note {
+    color: var(--color-text-muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .pk-chart__plot .pk-grid {
+    stroke: var(--color-divider);
+    stroke-width: 1;
+  }
+
+  .pk-chart__plot .pk-axis {
+    stroke: var(--color-border);
+    stroke-width: 1;
+  }
+
+  .pk-chart__plot .pk-tick {
+    fill: var(--color-text-muted);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pk-chart__plot .pk-tick--mid {
+    fill: var(--color-primary);
+    font-weight: 700;
+  }
+
+  .pk-chart__plot .pk-tick--value {
+    fill: var(--color-text);
+    font-size: 9.5px;
+  }
+
+  .pk-chart__plot .pk-note {
+    fill: var(--color-text-muted);
+    font-size: 9.5px;
+    paint-order: stroke;
+    stroke: var(--color-surface);
+    stroke-width: 3px;
+  }
+
+  .pk-chart__plot .pk-guide {
+    stroke: var(--color-primary);
+    stroke-width: 1;
+    opacity: 0;
+  }
+
+  .pk-chart__plot .pk-guide.is-on {
+    opacity: 0.45;
+  }
+
+  .pk-chart__plot .pk-curve {
+    fill: none;
+    stroke: var(--color-primary);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .pk-chart__plot .pk-area {
+    fill: var(--color-primary);
+    opacity: 0.07;
+  }
+
+  .pk-chart__plot .pk-mid {
+    fill: none;
+    stroke: var(--color-primary);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+    opacity: 0.6;
+  }
+
+  .pk-chart__plot .pk-dot {
+    stroke-width: 2;
+  }
+
+  .pk-chart__plot .pk-dot--measured {
+    fill: var(--color-primary);
+    stroke: var(--color-surface);
+  }
+
+  .pk-chart__plot .pk-dot--interp {
+    fill: var(--color-surface);
+    stroke: var(--color-primary);
+    stroke-width: 1.5;
+  }
+
+  .pk-chart__plot .pk-dot.is-selected {
+    stroke-width: 3;
+  }
+
+  .pk-chart__plot .pk-hit {
+    fill: transparent;
+    stroke: transparent;
+    stroke-width: 2;
+    cursor: ns-resize;
+    touch-action: none;
+  }
+
+  .pk-chart__plot .pk-hit:focus-visible {
+    outline: none;
+    stroke: var(--color-primary);
+  }
+
+  .pk-chart__plot .pk-plank__stock {
+    fill: var(--color-surface-offset);
+  }
+
+  .pk-chart__plot .pk-plank__kept {
+    fill: var(--color-primary);
+    opacity: 0.12;
+  }
+
+  .pk-chart__plot .pk-plank__removed {
+    fill: url(#pk-hatch-removed);
+  }
+
+  .pk-chart__plot .pk-plank__stealer {
+    fill: url(#pk-hatch-stealer);
+  }
+
+  .pk-chart__plot .pk-plank__stock-line {
+    stroke: var(--color-text-faint);
+    stroke-width: 1;
+    stroke-dasharray: 5 4;
+  }
+
+  .pk-chart__plot .pk-plank__min {
+    stroke: var(--color-text-faint);
+    stroke-width: 1;
+    stroke-dasharray: 2 4;
+  }
+
+  .pk-chart__plot .pk-plank__edge {
+    fill: none;
+    stroke: var(--color-primary);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .pk-chart__plot .pk-frame-tick {
+    stroke: var(--color-divider);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+  }
+
+  .pk-chart__plot .pk-frame-tick.is-on {
+    stroke: var(--color-primary);
+    opacity: 0.6;
+  }
+
+  .pk-chart__plot .pk-hull {
+    fill: var(--color-surface-offset);
+  }
+
+  .pk-chart__plot .pk-seam {
+    fill: none;
+    stroke: var(--color-text-faint);
+    stroke-width: 0.9;
+    opacity: 0.8;
+  }
+
+  .pk-chart__plot .pk-sheer {
+    fill: none;
+    stroke: var(--color-primary);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+  }
+
+  .pk-chart__plot .pk-keel {
+    fill: none;
+    stroke: var(--color-text-muted);
+    stroke-width: 1.5;
+  }
+
+  .pk-chart__plot .pk-stealer {
+    fill: url(#pk-hatch-stealer);
+  }
+
+  .pk-chart__plot .pk-warn-line {
+    stroke: var(--pk-warn);
+    stroke-width: 1.2;
+    stroke-dasharray: 5 4;
+  }
+
+  .pk-chart__plot .pk-warn-note {
+    fill: var(--pk-warn);
+    font-size: 9.5px;
+    font-weight: 700;
+    paint-order: stroke;
+    stroke: var(--color-surface);
+    stroke-width: 3px;
+  }
+
   @media (max-width: 900px) {
     .pk {
       grid-template-columns: 1fr;
@@ -739,6 +1126,56 @@ const newsFlag = hasFreshNews(allNews);
 
     .pk-details-toggle {
       display: inline-flex;
+    }
+
+    /* Диаграммы: на телефоне одна вкладка за раз. */
+    .pk-charts {
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .pk-charts__tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .pk-charts__tab {
+      flex: 1 1 0;
+      min-height: 44px;
+      padding: 8px 6px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--color-surface);
+      color: var(--color-text-muted);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pk-charts__tab[aria-selected='true'] {
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+      color: var(--color-text-inverse);
+    }
+
+    .pk-charts__tab:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
+    }
+
+    .pk-charts[data-active='curve'] .pk-chart:not([data-chart='curve']),
+    .pk-charts[data-active='plank'] .pk-chart:not([data-chart='plank']),
+    .pk-charts[data-active='layout'] .pk-chart:not([data-chart='layout']) {
+      display: none;
+    }
+
+    .pk-chart {
+      padding: 12px 12px 4px;
+    }
+
+    .pk-chart__hint {
+      font-size: 0.74rem;
     }
 
     .pk-table-wrap[data-details='off'] .pk-col-detail {
