@@ -90,22 +90,24 @@ test('interpolators reject unsorted points', () => {
 
 // --- Константы -------------------------------------------------------------
 
-test('DEFAULTS reproduce the averaged hull sample', () => {
+test('the length ratio follows the hull sample, the section ratios follow the Pelig plan', () => {
     assert.equal(HULL_SAMPLES.length, 5);
     const derived = deriveConstants();
     close(derived.kH.mean, DEFAULTS.kH, 0.005);
-    close(derived.a.mean, DEFAULTS.a, 0.006);
-    close(derived.b.mean, DEFAULTS.b, 0.005);
     close(derived.kH.sd, 0.52, 0.005);
-    close(derived.a.sd, 0.06, 0.005);
-    close(derived.b.sd, 0.03, 0.005);
+    // Средние по выборке судов остаются справочными: для эскиза взяты
+    // измеренные отношения разреза миделя Pelig 1:32.
+    close(derived.a.mean, 1.2, 0.006);
+    close(derived.b.mean, 0.51, 0.005);
+    assert.equal(DEFAULTS.a, 1.65);
+    assert.equal(DEFAULTS.b, 0.47);
 });
 
 test('hull length and section estimates use the constants', () => {
     close(estimateHullLength(48, DEFAULTS), 4.47 * 48);
     const section = estimateSection(48, DEFAULTS);
-    close(section.beam, 1.2 * 48);
-    close(section.depth, 0.51 * 48);
+    close(section.beam, 1.65 * 48);
+    close(section.depth, 0.47 * 48);
 });
 
 // --- Положения шпангоутов ---------------------------------------------------

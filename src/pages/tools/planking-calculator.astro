@@ -160,8 +160,10 @@ const newsFlag = hasFreshNews(allNews);
               <fieldset class="pk-constants">
                 <legend class="pk-label">Hull constants</legend>
                 <p class="pk-hint pk-hint--block">
-                  Averaged from five 18th–19th century ships. Used only to estimate
-                  the hull length and the hull sketch; they do not change plank widths.
+                  The length ratio is averaged from five 18th–19th century ships;
+                  the half-breadth and depth ratios are calibrated from the Pelig
+                  1:32 plan. Used only to estimate the hull length and the hull
+                  sketch; they do not change plank widths.
                 </p>
                 <div class="pk-field-row">
                   <div class="pk-field">
@@ -254,7 +256,7 @@ const newsFlag = hasFreshNews(allNews);
                   aria-selected="true"
                   data-chart-tab="curve"
               >
-                Girth
+                Hull
               </button>
               <button
                   type="button"
@@ -290,10 +292,11 @@ const newsFlag = hasFreshNews(allNews);
                 data-chart="curve"
             >
               <figcaption class="pk-chart__cap">
-                <span class="pk-chart__title">Girth at every frame</span>
+                <span class="pk-chart__title">Half-breadth at every frame</span>
                 <span class="pk-chart__hint">
-                  Filled dots are measured, hollow are interpolated. Drag a dot or
-                  use the arrow keys to enter a girth.
+                  Estimated from the girth with the hull constants:
+                  B/2&nbsp;=&nbsp;a·L/2. Filled dots are measured, hollow are
+                  interpolated. Drag a dot or use the arrow keys to change a girth.
                 </span>
               </figcaption>
               <div class="pk-chart__plot" data-chart-plot="curve"></div>

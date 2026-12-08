@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { computePlanks } from '../src/lib/planking/compute.ts';
+import { DEFAULTS } from '../src/lib/planking/constants.ts';
 import {
     PRESET_SCHEMA_VERSION,
     buildPreset,
@@ -113,7 +114,7 @@ test('defaults are filled for optional blocks', () => {
     if (!parsed.ok) return;
     assert.equal(parsed.state.midshipIndex, 3);
     assert.equal(parsed.state.interpolation, 'pchip');
-    assert.deepEqual(parsed.state.constants, { kH: 4.47, a: 1.2, b: 0.51, minWidth: 2 });
+    assert.deepEqual(parsed.state.constants, { ...DEFAULTS });
     assert.deepEqual(parsed.state.spacings, [null, null, null, null]);
 });
 

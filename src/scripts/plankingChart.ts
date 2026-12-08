@@ -198,15 +198,19 @@ function curveChart(
     const bottom = 38;
     const box: Box = { left, top, width: W - left - right, height: height - top - bottom };
 
+    // Ось ординат — оценка полуширины корпуса: B/2 = a·L/2 по константам.
+    const halfBeam = result.constants.a / 2;
     const lengths = result.frames.map((frame) => frame.length);
+    const halfBeams = lengths.map((length) => length * halfBeam);
     const maxLength = Math.max(...lengths);
-    const axis = axisOverride ?? niceAxis(0, maxLength * 1.06, 4);
+    const maxHalfBeam = Math.max(...halfBeams);
+    const axis = axisOverride ?? niceAxis(0, maxHalfBeam * 1.06, 4);
     const sx = linearMap(0, result.hullLength, box.left, box.left + box.width);
     const sy = linearMap(axis.min, axis.max, box.top + box.height, box.top);
     const curve = curveOf(result);
     const points = sampleCurve(curve, 0, result.hullLength, narrow ? 100 : 170).map((point) => ({
         x: sx(point.x),
-        y: sy(point.y),
+        y: sy(point.y * halfBeam),
     }));
     const line = pathOf(points);
     const area = `${line} L${svgNumber(sx(result.hullLength))} ${svgNumber(sy(axis.min))} L${svgNumber(
@@ -220,7 +224,7 @@ function curveChart(
                 class: `pk-dot ${measured ? 'pk-dot--measured' : 'pk-dot--interp'}`,
                 'data-marker': frame.index,
                 cx: sx(frame.x),
-                cy: sy(frame.length),
+                cy: sy(frame.length * halfBeam),
                 r: measured ? 4.4 : 3.2,
             });
         })
@@ -231,7 +235,7 @@ function curveChart(
         ? el('circle', {
               class: 'pk-mid',
               cx: sx(midship.x),
-              cy: sy(midship.length),
+              cy: sy(midship.length * halfBeam),
               r: 9,
           })
         : '';
@@ -247,16 +251,18 @@ function curveChart(
                 class: 'pk-hit',
                 'data-frame': frame.index,
                 cx: sx(frame.x),
-                cy: sy(frame.length),
+                cy: sy(frame.length * halfBeam),
                 r: hitRadius,
                 tabindex: 0,
                 role: 'slider',
-                'aria-label': `Girth at frame ${frame.index}`,
+                'aria-label': `Half-breadth at frame ${frame.index} (estimate)`,
                 'aria-orientation': 'vertical',
                 'aria-valuemin': 0.1,
                 'aria-valuemax': Number(axis.max.toFixed(1)),
-                'aria-valuenow': Number(frame.length.toFixed(1)),
-                'aria-valuetext': `${formatLength(frame.length)} millimetres, ${frame.source}`,
+                'aria-valuenow': Number((frame.length * halfBeam).toFixed(1)),
+                'aria-valuetext': `estimated half-breadth ${formatLength(
+                    frame.length * halfBeam,
+                )} millimetres, girth ${formatLength(frame.length)} millimetres, ${frame.source}`,
                 'data-measured': measured ? 'true' : 'false',
             });
         })
@@ -270,7 +276,9 @@ function curveChart(
             width: W,
             height,
             role: 'group',
-            'aria-label': `Girth along ${result.frames.length} frames: ${formatLength(
+            'aria-label': `Estimated half-breadth along ${result.frames.length} frames: ${formatLength(
+                Math.min(...halfBeams),
+            )} to ${formatLength(maxHalfBeam)} millimetres, from girths ${formatLength(
                 Math.min(...lengths),
             )} to ${formatLength(maxLength)} millimetres`,
         },
@@ -288,7 +296,7 @@ function curveChart(
             midshipMark +
             markers +
             handles +
-            text('mm', box.left, top - 4, 'pk-note', 'start') +
+            text('B/2, mm', box.left, top - 4, 'pk-note', 'start') +
             frameLabelsMarkup(result, sx, box.top + box.height + 18, 22),
     );
 
@@ -297,8 +305,10 @@ function curveChart(
         width: W,
         height,
         valueAt(pixelY) {
+            // Пиксель → полуширина → замер длины вдоль борта (вход ядра).
             const raw = inverseLinearMap(axis.min, axis.max, box.top + box.height, box.top)(pixelY);
-            return Math.min(axis.max, Math.max(0.1, raw));
+            const length = raw / halfBeam;
+            return Math.min(axis.max / halfBeam, Math.max(0.1, length));
         },
         frameAt(pixelX) {
             const modelX = inverseLinearMap(0, result.hullLength, box.left, box.left + box.width)(pixelX);
@@ -608,9 +618,11 @@ export function createCharts(root: HTMLElement, handlers: ChartHandlers): Charts
         }
         const midship = index === result.midshipIndex ? ' · MID' : '';
         const source = frame.source === 'measured' ? 'measured' : 'interpolated';
+        const beam = (frame.length * result.constants.a) / 2;
         tip.innerHTML =
             `<strong>Frame ${index}${midship}</strong>` +
-            `<span>L ${formatLength(frame.length)} · w ${formatWidth(frame.width)} · t ${formatWidth(frame.taper)} mm</span>` +
+            `<span>B/2 ${formatLength(beam)} · L ${formatLength(frame.length)} mm</span>` +
+            `<span>w ${formatWidth(frame.width)} · t ${formatWidth(frame.taper)} mm</span>` +
             `<span class="pk-chart__tip-note">${source}</span>`;
         tip.hidden = false;
 
