@@ -12,6 +12,7 @@
 
 import {
     curveOf,
+    fairCurve,
     inverseLinearMap,
     labelStride,
     linearMap,
@@ -208,9 +209,16 @@ function curveChart(
     const sx = linearMap(0, result.hullLength, box.left, box.left + box.width);
     const sy = linearMap(axis.min, axis.max, box.top + box.height, box.top);
     const curve = curveOf(result);
-    const points = sampleCurve(curve, 0, result.hullLength, narrow ? 100 : 170).map((point) => ({
+    // Линия — сглаживающая кривая по измеренным точкам, чтобы очертание
+    // было похоже на корпус сверху; в точках остаются их значения.
+    const measured = result.frames
+        .filter((frame) => frame.source === 'measured')
+        .map((frame) => ({ x: frame.x, y: frame.length * halfBeam }));
+    const drawCurve =
+        measured.length >= 4 ? fairCurve(measured) : (x: number) => curve(x) * halfBeam;
+    const points = sampleCurve(drawCurve, 0, result.hullLength, narrow ? 100 : 170).map((point) => ({
         x: sx(point.x),
-        y: sy(point.y * halfBeam),
+        y: sy(point.y),
     }));
     const line = pathOf(points);
     const area = `${line} L${svgNumber(sx(result.hullLength))} ${svgNumber(sy(axis.min))} L${svgNumber(
