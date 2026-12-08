@@ -5,7 +5,7 @@ import {
     curveOf,
     fairCurve,
     inverseLinearMap,
-    robustFairCurve,
+    fairHullCurve,
     labelStride,
     linearMap,
     nearestFrameIndex,
@@ -223,54 +223,52 @@ test('the fair curve interpolates when there are too few points', () => {
     for (const point of three) assert.ok(Math.abs(curve(point.x) - point.y) < 1e-9);
 });
 
+
 const PELIG_POINTS = [
     [0, 68], [36, 72], [63, 74], [117, 85], [174, 100], [226, 110],
     [283, 108], [340, 103], [395, 94], [451, 85], [478, 80], [504, 71],
     [531, 60], [600, 48],
 ].map(([x, y]) => ({ x: x!, y: y! }));
+const PELIG_MANDATORY = [PELIG_POINTS[0]!, PELIG_POINTS[5]!, PELIG_POINTS[13]!];
 
-test('the robust fair curve ignores the points with the largest deviations', () => {
-    const plain = fairCurve(PELIG_POINTS);
-    const robust = robustFairCurve(PELIG_POINTS);
-    const plainResiduals = PELIG_POINTS.map((point) => Math.abs(plain(point.x) - point.y));
-    const robustResiduals = PELIG_POINTS.map((point) => Math.abs(robust(point.x) - point.y));
-
-    // Сглаживание сильнее: максимальное отклонение выросло, хотя и осталось небольшим.
-    assert.ok(Math.max(...robustResiduals) > Math.max(...plainResiduals));
-    assert.ok(Math.max(...robustResiduals) < 8);
-
-    // Концы по-прежнему задают оконечности корпуса.
-    assert.ok(Math.abs(robust(0) - 68) < 2);
-    assert.ok(Math.abs(robust(600) - 48) < 2);
-
+test('the hull curve keeps the end frames and the midship', () => {
+    const curve = fairHullCurve(PELIG_POINTS, { mandatory: PELIG_MANDATORY });
+    for (const point of PELIG_MANDATORY) {
+        assert.ok(Math.abs(curve(point.x) - point.y) < 1, `anchor at ${point.x}: ${curve(point.x)}`);
+    }
+    // Остальные точки могут быть отброшены, поэтому кривая не обязана через них проходить.
+    const residuals = PELIG_POINTS.map((point) => Math.abs(curve(point.x) - point.y));
+    assert.ok(Math.max(...residuals) < 10, `max residual ${Math.max(...residuals)}`);
+    assert.ok(Math.max(...residuals) > 1, 'the curve is not an exact interpolation');
     for (let x = 0; x <= 600; x += 20) {
-        const value = robust(x);
+        const value = curve(x);
         assert.ok(Number.isFinite(value), `finite at ${x}`);
         assert.ok(value > 40 && value < 115, `range at ${x}: ${value}`);
     }
 });
 
-test('the robust fair curve does not chase a strong outlier', () => {
+test('the hull curve does not chase an outlier outside the mandatory points', () => {
     const base = [0, 50, 100, 150, 200, 250, 300, 350, 400].map((x) => ({
         x,
         y: 100 - Math.abs(x - 200) * 0.05,
     }));
-    const clean = robustFairCurve(base);
-    const outlier = { x: 200, y: 140 };
-    const withOutlier = base.map((point) => (point.x === 200 ? outlier : point));
-    const curve = robustFairCurve(withOutlier);
+    const mandatory = [base[0]!, base[4]!, base[8]!];
+    const clean = fairHullCurve(base, { mandatory });
+    const outlier = { x: 150, y: 140 };
+    const withOutlier = base.map((point) => (point.x === 150 ? outlier : point));
+    const curve = fairHullCurve(withOutlier, { mandatory });
 
-    assert.ok(Math.abs(curve(outlier.x) - clean(outlier.x)) < 5, 'curve stays near the clean trend');
-    assert.ok(Math.abs(curve(outlier.x) - outlier.y) > 20, 'curve ignores the outlier');
+    assert.ok(Math.abs(curve(150) - clean(150)) < 5, 'curve stays near the clean trend');
+    assert.ok(Math.abs(curve(150) - outlier.y) > 20, 'curve ignores the outlier');
 });
 
-test('the robust fair curve needs at least five points', () => {
+test('the hull curve falls back without enough points', () => {
     const four = [
         { x: 0, y: 60 },
         { x: 100, y: 80 },
         { x: 200, y: 70 },
         { x: 300, y: 50 },
     ];
-    const curve = robustFairCurve(four);
+    const curve = fairHullCurve(four);
     for (const point of four) assert.ok(Math.abs(curve(point.x) - point.y) < 1e-9);
 });
