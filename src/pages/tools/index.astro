@@ -10,7 +10,7 @@ import '../../styles/tools.css';
  */
 const title = 'Tools — Glushkov Modelling';
 const description =
-    'Workshop tools for model ship builders: rope diameter calculator and rigging diameter calculator.';
+    'Workshop tools for model ship builders: rope diameter, rigging diameter and planking calculators.';
 
 const allNews = await getAllNews();
 const newsFlag = hasFreshNews(allNews);
@@ -62,6 +62,16 @@ const newsFlag = hasFreshNews(allNews);
             anchor gear and gun gear from your model's key dimensions.
           </p>
           <span class="tool-card__link">Open rigging calculator</span>
+        </a>
+
+        <a class="tool-card" href="/tools/planking-calculator">
+          <span class="tool-card__kicker">Planking calculator</span>
+          <h2 class="tool-card__title">Plan the plank taper</h2>
+          <p class="tool-card__text">
+            Get the number of planks per side and the width of a plank at every
+            frame from your plank width and the girth along the frames.
+          </p>
+          <span class="tool-card__link">Open planking calculator</span>
         </a>
       </div>
     </div>
