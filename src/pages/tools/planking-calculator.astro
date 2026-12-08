@@ -199,6 +199,36 @@ const newsFlag = hasFreshNews(allNews);
 
         <div class="pk-main">
           <div class="pk-summary" data-summary aria-live="polite"></div>
+
+          <div class="pk-data" data-data>
+            <div class="pk-data__actions">
+              <button type="button" class="pk-data__button" data-export="json">
+                Preset (.json)
+              </button>
+              <button type="button" class="pk-data__button" data-export="csv">
+                Table (.csv)
+              </button>
+              <button type="button" class="pk-data__button" data-import>Import…</button>
+              <button type="button" class="pk-data__button" data-export="svg">
+                Plank SVG 1:1
+              </button>
+              <button type="button" class="pk-data__button" data-print>Print 1:1</button>
+              <input
+                  type="file"
+                  accept=".json,.csv,application/json,text/csv"
+                  data-import-input
+                  hidden
+              />
+            </div>
+            <p class="pk-data__hint">
+              JSON restores the full state; CSV carries the frame table. The plank
+              SVG and print are 1:1 with a 100 mm control ruler.
+            </p>
+            <p class="pk-data__note" data-local-note></p>
+            <p class="pk-data__status" data-io-status role="status" aria-live="polite"></p>
+            <ul class="pk-data__errors" data-io-errors aria-live="polite"></ul>
+          </div>
+
           <ul class="pk-issues" data-issues></ul>
 
           <section class="pk-charts" data-charts data-active="curve" aria-label="Visualisation">
@@ -761,6 +791,85 @@ const newsFlag = hasFreshNews(allNews);
     color: #b42318;
   }
 
+  /* --- Файлы и сохранение ----------------------------------------------- */
+
+  .pk-data {
+    display: grid;
+    gap: 5px;
+    margin-top: 14px;
+  }
+
+  .pk-data__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .pk-data__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 7px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .pk-data__button:hover:not(:disabled) {
+    border-color: var(--color-primary);
+    background: var(--color-primary-highlight);
+  }
+
+  .pk-data__button:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  .pk-data__button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .pk-data__hint,
+  .pk-data__note,
+  .pk-data__status {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .pk-data__note:empty,
+  .pk-data__status:empty {
+    display: none;
+  }
+
+  .pk-data__note,
+  .pk-data__status {
+    margin-top: 1px;
+  }
+
+  .pk-data__errors {
+    margin: 2px 0 0;
+    padding: 8px 12px 8px 28px;
+    border-left: 3px solid #b42318;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: var(--color-surface-offset);
+    color: #b42318;
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+
+  .pk-data__errors:empty {
+    display: none;
+  }
+
   /* --- Диаграммы -------------------------------------------------------- */
 
   .pk {
@@ -1057,6 +1166,50 @@ const newsFlag = hasFreshNews(allNews);
     stroke-width: 3px;
   }
 
+  /* --- Печать планки 1:1 -------------------------------------------------- */
+
+  .pk-print-root {
+    display: none;
+  }
+
+  @media print {
+    /* Печать планки включается классом на body: обычная печать страницы
+       (Ctrl+P) не должна превращаться в пустой лист. */
+    body.pk-printing {
+      background: #fff !important;
+    }
+
+    body.pk-printing > *:not(.pk-print-root) {
+      display: none !important;
+    }
+
+    body.pk-printing .pk-print-root {
+      display: block;
+    }
+
+    .pk-print-page {
+      box-sizing: border-box;
+      width: 297mm;
+      height: 210mm;
+      padding: 12mm;
+      overflow: hidden;
+      background: #fff;
+      color: #000;
+      break-after: page;
+      page-break-after: always;
+      break-inside: avoid;
+    }
+
+    .pk-print-page:last-child {
+      break-after: auto;
+      page-break-after: auto;
+    }
+
+    .pk-print-page svg {
+      display: block;
+    }
+  }
+
   @media (max-width: 900px) {
     .pk {
       grid-template-columns: 1fr;
@@ -1126,6 +1279,16 @@ const newsFlag = hasFreshNews(allNews);
 
     .pk-details-toggle {
       display: inline-flex;
+    }
+
+    .pk-data__actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pk-data__button {
+      min-height: 44px;
+      font-size: 0.78rem;
     }
 
     /* Диаграммы: на телефоне одна вкладка за раз. */

@@ -24,6 +24,7 @@ import {
 } from '../lib/planking/state.ts';
 import type { PlankingConstants, PlankingIssue, PlankingResult } from '../lib/planking/types.ts';
 import { createCharts } from './plankingChart.ts';
+import { createFileActions } from './plankingFiles.ts';
 
 const root = document.querySelector<HTMLElement>('[data-planking]');
 if (root) init(root);
@@ -61,6 +62,8 @@ function init(container: HTMLElement): void {
 
     let state: PlankingFormState = exampleState();
     let renderedFrameCount = -1;
+    let lastResult: PlankingResult | null = null;
+    let firstUpdate = true;
 
     // Диаграммы живут рядом с таблицей: перетаскивание точки на кривой —
     // такой же ввод замера, как ячейка таблицы.
@@ -70,6 +73,23 @@ function init(container: HTMLElement): void {
             update();
         },
     });
+
+    // Файлы, печать и автосохранение. Импорт заменяет состояние целиком,
+    // поэтому таблица пересобирается так же, как при смене числа шпангоутов.
+    const files = createFileActions(container, {
+        getState: () => state,
+        getResult: () => lastResult,
+        applyState(next) {
+            state = next;
+            renderedFrameCount = -1;
+            update();
+        },
+    });
+    const restored = files.restore();
+    if (restored) {
+        state = restored;
+        renderedFrameCount = -1;
+    }
 
     // --- Обработчики ----------------------------------------------------
 
@@ -200,6 +220,7 @@ function init(container: HTMLElement): void {
 
     function update(): void {
         const result = computePlanks(toInput(state));
+        lastResult = result;
         if (renderedFrameCount !== state.frameCount) {
             buildRows(state.frameCount);
             buildMidshipOptions(state.frameCount);
@@ -210,6 +231,11 @@ function init(container: HTMLElement): void {
         renderIssues(result);
         renderRows(result);
         charts.render(result, state);
+        files.sync(result);
+        // Первая отрисовка не сохраняется: пока пользователь ничего не менял,
+        // в localStorage не должно появляться состояние примера.
+        if (firstUpdate) firstUpdate = false;
+        else files.scheduleSave(state);
     }
 
     /** Значение поля, если пользователь сейчас его не редактирует. */
