@@ -295,9 +295,9 @@ const newsFlag = hasFreshNews(allNews);
                 <span class="pk-chart__title">Half-breadth at every frame</span>
                 <span class="pk-chart__hint">
                   Estimated from the girth with the hull constants:
-                  B/2&nbsp;=&nbsp;a·L/2. The line is a fair hull curve fitted to the
-                  measured half-breadths; filled dots are measured, hollow are
-                  interpolated. Drag a dot or use the arrow keys to change a girth.
+                  B/2&nbsp;=&nbsp;a·L/2. The line is a fair hull curve; the faint dots
+                  are estimated values and can be dragged (or use the arrow keys) to
+                  change a girth.
                 </span>
               </figcaption>
               <div class="pk-chart__plot" data-chart-plot="curve"></div>
@@ -1116,6 +1116,8 @@ const newsFlag = hasFreshNews(allNews);
 
   .pk-chart__plot .pk-dot {
     stroke-width: 2;
+    /* Точки на плане корпуса — оценочные: линия главная, точки едва видны. */
+    opacity: 0.3;
   }
 
   .pk-chart__plot .pk-dot--measured {
@@ -1130,7 +1132,8 @@ const newsFlag = hasFreshNews(allNews);
   }
 
   .pk-chart__plot .pk-dot.is-selected {
-    stroke-width: 3;
+    opacity: 1;
+    stroke-width: 2.5;
   }
 
   .pk-chart__plot .pk-hit {

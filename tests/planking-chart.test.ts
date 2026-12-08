@@ -5,6 +5,7 @@ import {
     curveOf,
     fairCurve,
     inverseLinearMap,
+    robustFairCurve,
     labelStride,
     linearMap,
     nearestFrameIndex,
@@ -220,4 +221,56 @@ test('the fair curve interpolates when there are too few points', () => {
     ];
     const curve = fairCurve(three);
     for (const point of three) assert.ok(Math.abs(curve(point.x) - point.y) < 1e-9);
+});
+
+const PELIG_POINTS = [
+    [0, 68], [36, 72], [63, 74], [117, 85], [174, 100], [226, 110],
+    [283, 108], [340, 103], [395, 94], [451, 85], [478, 80], [504, 71],
+    [531, 60], [600, 48],
+].map(([x, y]) => ({ x: x!, y: y! }));
+
+test('the robust fair curve ignores the points with the largest deviations', () => {
+    const plain = fairCurve(PELIG_POINTS);
+    const robust = robustFairCurve(PELIG_POINTS);
+    const plainResiduals = PELIG_POINTS.map((point) => Math.abs(plain(point.x) - point.y));
+    const robustResiduals = PELIG_POINTS.map((point) => Math.abs(robust(point.x) - point.y));
+
+    // Сглаживание сильнее: максимальное отклонение выросло, хотя и осталось небольшим.
+    assert.ok(Math.max(...robustResiduals) > Math.max(...plainResiduals));
+    assert.ok(Math.max(...robustResiduals) < 8);
+
+    // Концы по-прежнему задают оконечности корпуса.
+    assert.ok(Math.abs(robust(0) - 68) < 2);
+    assert.ok(Math.abs(robust(600) - 48) < 2);
+
+    for (let x = 0; x <= 600; x += 20) {
+        const value = robust(x);
+        assert.ok(Number.isFinite(value), `finite at ${x}`);
+        assert.ok(value > 40 && value < 115, `range at ${x}: ${value}`);
+    }
+});
+
+test('the robust fair curve does not chase a strong outlier', () => {
+    const base = [0, 50, 100, 150, 200, 250, 300, 350, 400].map((x) => ({
+        x,
+        y: 100 - Math.abs(x - 200) * 0.05,
+    }));
+    const clean = robustFairCurve(base);
+    const outlier = { x: 200, y: 140 };
+    const withOutlier = base.map((point) => (point.x === 200 ? outlier : point));
+    const curve = robustFairCurve(withOutlier);
+
+    assert.ok(Math.abs(curve(outlier.x) - clean(outlier.x)) < 5, 'curve stays near the clean trend');
+    assert.ok(Math.abs(curve(outlier.x) - outlier.y) > 20, 'curve ignores the outlier');
+});
+
+test('the robust fair curve needs at least five points', () => {
+    const four = [
+        { x: 0, y: 60 },
+        { x: 100, y: 80 },
+        { x: 200, y: 70 },
+        { x: 300, y: 50 },
+    ];
+    const curve = robustFairCurve(four);
+    for (const point of four) assert.ok(Math.abs(curve(point.x) - point.y) < 1e-9);
 });

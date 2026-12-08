@@ -188,6 +188,30 @@ export function fairCurve(points: readonly Point[], controlPoints?: number): (x:
     };
 }
 
+/**
+ * Устойчивая сглаживающая кривая: точки с наибольшими отклонениями от
+ * первого приближения отбрасываются (не более 50 % и не более чем до
+ * четырёх точек), после чего кривая подбирается заново. Крайние точки
+ * сохраняются: они задают оконечности корпуса.
+ */
+export function robustFairCurve(points: readonly Point[], maxDropRatio = 0.5): (x: number) => number {
+    const n = points.length;
+    if (n < 5) return fairCurve(points);
+    const first = fairCurve(points);
+    const residuals = points.map((point) => Math.abs(first(point.x) - point.y));
+    const maxResidual = Math.max(...residuals);
+    if (!(maxResidual > 0)) return first;
+
+    const candidates = points
+        .map((_, index) => index)
+        .filter((index) => index > 0 && index < n - 1 && residuals[index]! > maxResidual / 2)
+        .sort((a, b) => residuals[b]! - residuals[a]!);
+    const cap = Math.max(0, Math.min(Math.floor(n * maxDropRatio), n - 4));
+    const drop = new Set(candidates.slice(0, cap));
+    if (drop.size === 0) return first;
+    return fairCurve(points.filter((_, index) => !drop.has(index)));
+}
+
 /** Равномерная выборка функции на отрезке, включая концы. */
 export function sampleCurve(
     curve: (x: number) => number,
