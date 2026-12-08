@@ -263,14 +263,14 @@ function curveChart(
                 r: hitRadius,
                 tabindex: 0,
                 role: 'slider',
-                'aria-label': `Half-breadth at frame ${frame.index} (estimate)`,
+                'aria-label': `Girth at frame ${frame.index}, the edited value`,
                 'aria-orientation': 'vertical',
                 'aria-valuemin': 0.1,
-                'aria-valuemax': Number(axis.max.toFixed(1)),
-                'aria-valuenow': Number((frame.length * halfBeam).toFixed(1)),
-                'aria-valuetext': `estimated half-breadth ${formatLength(
+                'aria-valuemax': Number((axis.max / halfBeam).toFixed(1)),
+                'aria-valuenow': Number(frame.length.toFixed(1)),
+                'aria-valuetext': `girth ${formatLength(frame.length)} millimetres (edited), estimated half-breadth ${formatLength(
                     frame.length * halfBeam,
-                )} millimetres, girth ${formatLength(frame.length)} millimetres, ${frame.source}`,
+                )} millimetres, ${frame.source}`,
                 'data-measured': measured ? 'true' : 'false',
             });
         })
@@ -627,10 +627,14 @@ export function createCharts(root: HTMLElement, handlers: ChartHandlers): Charts
         const midship = index === result.midshipIndex ? ' · MID' : '';
         const source = frame.source === 'measured' ? 'measured' : 'interpolated';
         const beam = (frame.length * result.constants.a) / 2;
+        // Жирным и цветом — только L: это единственное редактируемое значение,
+        // остальные пересчитываются из него.
         tip.innerHTML =
             `<strong>Frame ${index}${midship}</strong>` +
-            `<span>B/2 ${formatLength(beam)} · L ${formatLength(frame.length)} mm</span>` +
-            `<span>w ${formatWidth(frame.width)} · t ${formatWidth(frame.taper)} mm</span>` +
+            `<span class="pk-chart__tip-value">L ${formatLength(frame.length)} mm</span>` +
+            `<span class="pk-chart__tip-derived">B/2 ${formatLength(beam)} · w ${formatWidth(
+                frame.width,
+            )} · t ${formatWidth(frame.taper)} mm</span>` +
             `<span class="pk-chart__tip-note">${source}</span>`;
         tip.hidden = false;
 
@@ -640,9 +644,10 @@ export function createCharts(root: HTMLElement, handlers: ChartHandlers): Charts
         const ratioY = curvePlot.clientHeight / curveHit.height || 1;
         const x = Math.min(Math.max(cx * ratioX, 72), Math.max(72, curvePlot.clientWidth - 72));
         const y = cy * ratioY;
-        tip.dataset.below = y > curvePlot.clientHeight - 82 ? 'false' : 'true';
+        // Подсказка стала выше (L + расчётные строки): отступ под неё больше.
+        tip.dataset.below = y > curvePlot.clientHeight - 104 ? 'false' : 'true';
         tip.style.left = `${x}px`;
-        tip.style.top = `${y + (tip.dataset.below === 'true' ? 14 : -58)}px`;
+        tip.style.top = `${y + (tip.dataset.below === 'true' ? 14 : -84)}px`;
     }
 
     function hideTip(): void {

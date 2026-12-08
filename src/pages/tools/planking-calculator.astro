@@ -296,8 +296,8 @@ const newsFlag = hasFreshNews(allNews);
                 <span class="pk-chart__hint">
                   Estimated from the girth with the hull constants:
                   B/2&nbsp;=&nbsp;a·L/2. The line is a fair hull curve; the faint dots
-                  are estimated values and can be dragged (or use the arrow keys) to
-                  change a girth.
+                  are estimated values. Dragging a dot or using the arrow keys changes
+                  the girth <strong>L</strong> — the other numbers are derived from it.
                 </span>
               </figcaption>
               <div class="pk-chart__plot" data-chart-plot="curve"></div>
@@ -995,6 +995,10 @@ const newsFlag = hasFreshNews(allNews);
     line-height: 1.45;
   }
 
+  .pk-chart__hint strong {
+    color: var(--color-primary);
+  }
+
   .pk-chart__plot {
     position: relative;
   }
@@ -1039,6 +1043,19 @@ const newsFlag = hasFreshNews(allNews);
 
   .pk-chart__tip strong {
     font-size: 0.8rem;
+  }
+
+  .pk-chart__tip-value {
+    color: var(--color-primary);
+    font-size: 0.86rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pk-chart__tip-derived {
+    color: var(--color-text-muted);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .pk-chart__tip-note {
