@@ -11,8 +11,11 @@ import {
 import { exampleState, setLength, setMidship, setSpacing, toInput, type PlankingFormState } from '../src/lib/planking/state.ts';
 import {
     PLANKING_STORAGE_KEY,
+    PRINT_AXIS_KEY,
     clearSavedSession,
+    loadPrintAxis,
     loadSavedSession,
+    savePrintAxis,
     saveSession,
     type PlankingStorage,
 } from '../src/lib/planking/storage.ts';
@@ -241,6 +244,39 @@ test('broken, foreign and unavailable storage is ignored', () => {
     assert.equal(saveSession(failing, exampleState()), null);
     clearSavedSession(failing);
     clearSavedSession(null);
+});
+
+test('the print axis is stored separately from the session', () => {
+    const data = new Map<string, string>();
+    const storage: PlankingStorage = {
+        getItem: (key) => data.get(key) ?? null,
+        setItem: (key, value) => void data.set(key, value),
+        removeItem: (key) => void data.delete(key),
+    };
+    assert.equal(loadPrintAxis(storage), 'keel');
+    savePrintAxis(storage, 'surface');
+    assert.equal(data.get(PRINT_AXIS_KEY), 'surface');
+    assert.equal(loadPrintAxis(storage), 'surface');
+    savePrintAxis(storage, 'keel');
+    assert.equal(loadPrintAxis(storage), 'keel');
+
+    data.set(PRINT_AXIS_KEY, 'diagonal');
+    assert.equal(loadPrintAxis(storage), 'keel');
+    assert.equal(loadPrintAxis(null), 'keel');
+
+    const failing: PlankingStorage = {
+        getItem() {
+            throw new Error('blocked');
+        },
+        setItem() {
+            throw new Error('blocked');
+        },
+        removeItem() {
+            throw new Error('blocked');
+        },
+    };
+    assert.equal(loadPrintAxis(failing), 'keel');
+    savePrintAxis(failing, 'surface');
 });
 
 test('clearing the saved session removes it', () => {

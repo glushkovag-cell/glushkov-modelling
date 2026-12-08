@@ -9,6 +9,7 @@ import {
     plankSvgDocument,
     printPageSvg,
     printTiles,
+    stationAxis,
 } from '../src/lib/planking/print.ts';
 import { exampleState, toInput } from '../src/lib/planking/state.ts';
 
@@ -118,4 +119,68 @@ test('a custom layout uses its own printable area', () => {
     assert.equal(attribute(svg, 'width'), '259mm');
     assert.equal(attribute(svg, 'height'), '196mm');
     assert.ok(svg.includes('Overlap 10 mm'));
+});
+
+test('stationAxis keeps the keel positions by default', () => {
+    const stations = stationAxis(result, 'keel');
+    assert.deepEqual(
+        stations.positions,
+        result.frames.map((frame) => frame.x),
+    );
+    assert.equal(stations.total, result.hullLength);
+    assert.equal(stations.factor, 1);
+});
+
+test('stationAxis develops the hull surface with a small monotone correction', () => {
+    const stations = stationAxis(result, 'surface');
+    assert.equal(stations.positions.length, result.frames.length);
+    assert.equal(stations.positions[0], 0);
+    assert.ok(Math.abs(stations.positions.at(-1)! - stations.total) < 1e-9);
+    assert.ok(stations.total > result.hullLength);
+    assert.ok(stations.factor > 1 && stations.factor < 1.05, `factor ${stations.factor}`);
+    for (let i = 1; i < stations.positions.length; i += 1) {
+        assert.ok(stations.positions[i]! > stations.positions[i - 1]!, `position ${i}`);
+        assert.ok(stations.positions[i]! >= result.frames[i]!.x - 1e-9, `position ${i} >= keel`);
+    }
+});
+
+test('the surface development depends on the hull fullness', () => {
+    const wide = computePlanks({
+        ...toInput(exampleState()),
+        constants: { kH: 4.47, a: 2.4, b: 0.51, minWidth: 2 },
+    });
+    assert.ok(stationAxis(wide, 'surface').factor > stationAxis(result, 'surface').factor);
+});
+
+test('a sharper hull develops further and still covers every frame', () => {
+    const sharp = computePlanks({
+        ...toInput(exampleState()),
+        measurements: [
+            { index: 1, length: 25 },
+            { index: 6, length: 88 },
+            { index: 11, length: 25 },
+        ],
+    });
+    const stations = stationAxis(sharp, 'surface');
+    assert.ok(stations.factor > 1.01);
+    assert.ok(stations.total > sharp.hullLength);
+    const tiles = printTiles(stations.total);
+    assert.equal(tiles.at(-1)!.to, stations.total);
+});
+
+test('the surface SVG and print page use the developed length', () => {
+    const stations = stationAxis(result, 'surface');
+    const svg = plankSvgDocument(result, A4_LANDSCAPE, 'surface');
+    assert.equal(
+        attribute(svg, 'width'),
+        `${Math.round((stations.total + 24) * 100) / 100}mm`,
+    );
+    assert.ok(svg.includes('Hull surface estimate:'));
+    assert.ok(svg.includes('along the hull'));
+    assert.ok(svg.includes('developed hull surface'));
+
+    const page = printPageSvg(result, printTiles(stations.total)[0]!, A4_LANDSCAPE, 'surface');
+    assert.ok(page.includes('s = 0–273 mm along the hull surface (estimate)'));
+    assert.ok(page.includes('Hull surface estimate:'));
+    assert.equal(page.includes('along the keel'), false);
 });

@@ -12,11 +12,20 @@
 
 import { parseCsv, toCsv } from '../lib/planking/csv.ts';
 import { parsePresetJson, buildPreset, serializePreset } from '../lib/planking/preset.ts';
-import { plankSvgDocument, printPageSvg, printTiles } from '../lib/planking/print.ts';
+import {
+    A4_LANDSCAPE,
+    plankSvgDocument,
+    printPageSvg,
+    printTiles,
+    stationAxis,
+    type PrintAxis,
+} from '../lib/planking/print.ts';
 import { resizeFrames, type PlankingFormState } from '../lib/planking/state.ts';
 import {
     browserStorage,
+    loadPrintAxis,
     loadSavedSession,
+    savePrintAxis,
     saveSession,
     type PlankingStorage,
 } from '../lib/planking/storage.ts';
@@ -79,7 +88,10 @@ export function createFileActions(root: HTMLElement, options: FileActionsOptions
     const exportCsv = root.querySelector<HTMLButtonElement>('[data-export="csv"]');
     const exportSvg = root.querySelector<HTMLButtonElement>('[data-export="svg"]');
     const printButton = root.querySelector<HTMLButtonElement>('[data-print]');
+    const axisButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-axis]')];
+    const axisNote = root.querySelector<HTMLElement>('[data-axis-note]');
     const storage: PlankingStorage | null = browserStorage();
+    let axis: PrintAxis = loadPrintAxis(storage);
 
     let saveTimer: number | null = null;
     let pendingState: PlankingFormState | null = null;
@@ -124,6 +136,51 @@ export function createFileActions(root: HTMLElement, options: FileActionsOptions
     };
 
     note(null);
+    applyAxis();
+
+    // --- Ось шаблона 1:1 -------------------------------------------------
+
+    function applyAxis(): void {
+        for (const button of axisButtons) {
+            button.setAttribute('aria-pressed', String(button.dataset.axis === axis));
+        }
+        const result = options.getResult();
+        if (!axisNote) return;
+        if (!result || !result.ok) {
+            axisNote.textContent =
+                axis === 'surface'
+                    ? '1:1 template: stations along the hull surface (estimated development).'
+                    : '1:1 template: stations along the keel, as in the table.';
+            return;
+        }
+        const stations = stationAxis(result, axis);
+        if (stations.axis === 'keel') {
+            axisNote.textContent = '1:1 template: stations along the keel, as in the table.';
+            return;
+        }
+        const extra = stations.total - result.hullLength;
+        const percent = (stations.factor - 1) * 100;
+        axisNote.textContent =
+            `1:1 template: stations along the hull surface — ` +
+            `${extra >= 0 ? '+' : '−'}${Math.abs(extra).toFixed(1)} mm ` +
+            `(${Math.abs(percent).toFixed(1)}%) against the keel, averaged over the plank bands.`;
+    }
+
+    for (const button of axisButtons) {
+        button.addEventListener('click', () => {
+            const next = button.dataset.axis;
+            if (next !== 'keel' && next !== 'surface') return;
+            axis = next;
+            savePrintAxis(storage, axis);
+            applyAxis();
+            clearErrors();
+            setStatus(
+                axis === 'surface'
+                    ? '1:1 axis: along the hull surface (estimated development).'
+                    : '1:1 axis: along the keel.',
+            );
+        });
+    }
 
     // --- Сохранение ------------------------------------------------------
 
@@ -216,9 +273,13 @@ export function createFileActions(root: HTMLElement, options: FileActionsOptions
         clearErrors();
         const result = needResult();
         if (!result) return;
-        const content = `<?xml version="1.0" encoding="UTF-8"?>\n${plankSvgDocument(result)}`;
+        const content = `<?xml version="1.0" encoding="UTF-8"?>\n${plankSvgDocument(result, A4_LANDSCAPE, axis)}`;
         download(`planking-plank-1to1-${timestamp()}.svg`, content, 'image/svg+xml;charset=utf-8');
-        setStatus('Plank SVG (1:1) downloaded.');
+        setStatus(
+            axis === 'surface'
+                ? 'Plank SVG (1:1) downloaded, stations along the hull surface.'
+                : 'Plank SVG (1:1) downloaded, stations along the keel.',
+        );
     });
 
     printButton?.addEventListener('click', () => {
@@ -231,10 +292,11 @@ export function createFileActions(root: HTMLElement, options: FileActionsOptions
         const printRoot = document.createElement('div');
         printRoot.className = 'pk-print-root';
         printRoot.setAttribute('aria-hidden', 'true');
-        for (const tile of printTiles(result.hullLength)) {
+        const stations = stationAxis(result, axis);
+        for (const tile of printTiles(stations.total)) {
             const page = document.createElement('div');
             page.className = 'pk-print-page';
-            page.innerHTML = printPageSvg(result, tile);
+            page.innerHTML = printPageSvg(result, tile, A4_LANDSCAPE, axis);
             printRoot.append(page);
         }
 
@@ -289,6 +351,7 @@ export function createFileActions(root: HTMLElement, options: FileActionsOptions
                 button.disabled = !ready;
                 button.title = ready ? '' : 'Available when the calculation has no errors.';
             }
+            applyAxis();
         },
     };
 }

@@ -220,10 +220,22 @@ const newsFlag = hasFreshNews(allNews);
                   hidden
               />
             </div>
+            <div class="pk-data__axis" role="group" aria-label="1:1 template axis">
+              <span class="pk-data__axis-label">1:1 axis</span>
+              <button type="button" class="pk-data__chip" data-axis="keel" aria-pressed="true">
+                Along the keel
+              </button>
+              <button type="button" class="pk-data__chip" data-axis="surface" aria-pressed="false">
+                Along the hull
+              </button>
+            </div>
+
             <p class="pk-data__hint">
               JSON restores the full state; CSV carries the frame table. The plank
-              SVG and print are 1:1 with a 100 mm control ruler.
+              SVG and print are 1:1 with a 100 mm control ruler; the axis switch
+              affects only those two.
             </p>
+            <p class="pk-data__axis-note" data-axis-note></p>
             <p class="pk-data__note" data-local-note></p>
             <p class="pk-data__status" data-io-status role="status" aria-live="polite"></p>
             <ul class="pk-data__errors" data-io-errors aria-live="polite"></ul>
@@ -836,6 +848,61 @@ const newsFlag = hasFreshNews(allNews);
     cursor: default;
   }
 
+  .pk-data__axis {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .pk-data__axis-label {
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+
+  .pk-data__chip {
+    min-height: 36px;
+    padding: 5px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .pk-data__chip:hover:not([aria-pressed='true']) {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+
+  .pk-data__chip[aria-pressed='true'] {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-text-inverse);
+  }
+
+  .pk-data__chip:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  .pk-data__axis-note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .pk-data__axis-note:empty {
+    display: none;
+  }
+
   .pk-data__hint,
   .pk-data__note,
   .pk-data__status {
@@ -1289,6 +1356,10 @@ const newsFlag = hasFreshNews(allNews);
     .pk-data__button {
       min-height: 44px;
       font-size: 0.78rem;
+    }
+
+    .pk-data__chip {
+      min-height: 40px;
     }
 
     /* Диаграммы: на телефоне одна вкладка за раз. */

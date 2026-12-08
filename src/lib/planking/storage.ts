@@ -11,9 +11,13 @@
  */
 
 import { buildPreset, parsePresetJson, serializePreset } from './preset.ts';
+import type { PrintAxis } from './print.ts';
 import type { PlankingFormState } from './state.ts';
 
 export const PLANKING_STORAGE_KEY = 'planking-calculator-state-v1';
+
+/** Режим оси шаблона 1:1 хранится отдельно: это настройка печати, не расчёт. */
+export const PRINT_AXIS_KEY = 'planking-calculator-print-axis-v1';
 
 export interface PlankingStorage {
     getItem(key: string): string | null;
@@ -65,6 +69,24 @@ export function saveSession(storage: PlankingStorage | null, state: PlankingForm
         return null;
     }
     return preset.generatedAt;
+}
+
+export function loadPrintAxis(storage: PlankingStorage | null): PrintAxis {
+    if (!storage) return 'keel';
+    try {
+        return storage.getItem(PRINT_AXIS_KEY) === 'surface' ? 'surface' : 'keel';
+    } catch {
+        return 'keel';
+    }
+}
+
+export function savePrintAxis(storage: PlankingStorage | null, axis: PrintAxis): void {
+    if (!storage) return;
+    try {
+        storage.setItem(PRINT_AXIS_KEY, axis);
+    } catch {
+        // Хранилище недоступно — режим останется в памяти до перезагрузки.
+    }
 }
 
 export function clearSavedSession(storage: PlankingStorage | null): void {
