@@ -140,7 +140,7 @@ test('stationAxis develops the hull surface with a small monotone correction', (
     assert.ok(stations.positions[0]! < result.stemGap + result.frames[0]!.length);
     assert.ok(Math.abs(stations.positions.at(-1)! - stations.total) < 1e-9);
     assert.ok(stations.total > result.hullExtent);
-    assert.ok(stations.factor > 1 && stations.factor < 1.05, `factor ${stations.factor}`);
+    assert.ok(stations.factor > 1 && stations.factor < 1.1, `factor ${stations.factor}`);
     for (let i = 1; i < stations.positions.length; i += 1) {
         assert.ok(stations.positions[i]! > stations.positions[i - 1]!, `position ${i}`);
         assert.ok(stations.positions[i]! >= result.frames[i]!.x - 1e-9, `position ${i} >= keel`);

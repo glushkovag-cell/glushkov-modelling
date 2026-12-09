@@ -157,17 +157,16 @@ export function sampleCurve(
 }
 
 /**
- * Обвод корпуса для шаблона и раскладки: на форштевне и ахтерштевне обвод
- * сходится в точку (полуобвод 0), поэтому кромка планки в зазорах плавно
- * сходит к нулю, а не идёт по ширине крайнего шпангоута.
+ * Обвод корпуса для шаблона и раскладки: за крайними шпангоутами обвод
+ * не продолжается — кромка идёт по ширине крайнего шпангоута, пока не
+ * закончится носовой или кормовой зазор.
  */
 export function hullGirthCurve(result: PlankingResult): (x: number) => number {
-    const points = [
-        ...(result.stemGap > 0 ? [{ x: 0, y: 0 }] : []),
-        ...result.frames.map((frame) => ({ x: frame.x, y: frame.length })),
-        ...(result.sternGap > 0 ? [{ x: result.hullExtent, y: 0 }] : []),
-    ];
-    return pchip(points);
+    const curve = curveOf(result);
+    const first = result.frames[0];
+    const last = result.frames[result.frames.length - 1];
+    if (!first || !last) return curve;
+    return (x) => (x <= first.x ? first.length : x >= last.x ? last.length : curve(x));
 }
 
 /** Путь по точкам в координатах SVG. */

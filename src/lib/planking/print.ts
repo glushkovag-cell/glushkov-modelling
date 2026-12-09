@@ -85,10 +85,12 @@ export function stationAxis(result: PlankingResult, axis: PrintAxis = 'keel'): S
         return sum / magnitudes.length;
     };
 
-    // На форштевне и ахтерштевне обвод сходится в точку: полуобвод там 0,
-    // а не равен крайнему шпангоуту. Поэтому зазоры — не просто расстояние
-    // по килю, а участки с изменением обвода (перегиб у форштевня/кормы).
-    let total = result.stemGap > 0 ? step(result.stemGap, frames[0]!.length) : 0;
+    // На форштевне и ахтерштевне полуобвод равен нулю, а глубина (высота)
+    // сохраняется, поэтому зазор — гипотенуза из расстояния по килю и
+    // изменения полуширины a·L/2 у крайнего шпангоута. Это нижняя граница
+    // длины участка: считать его просто расстоянием по килю нельзя.
+    const halfBeam = result.constants.a / 2;
+    let total = result.stemGap > 0 ? Math.hypot(result.stemGap, halfBeam * frames[0]!.length) : 0;
     positions[0] = total;
     for (let i = 1; i < frames.length; i += 1) {
         const dx = frames[i]!.x - frames[i - 1]!.x;
@@ -96,7 +98,9 @@ export function stationAxis(result: PlankingResult, axis: PrintAxis = 'keel'): S
         total += step(dx, dL);
         positions[i] = total;
     }
-    if (result.sternGap > 0) total += step(result.sternGap, frames[frames.length - 1]!.length);
+    if (result.sternGap > 0) {
+        total += Math.hypot(result.sternGap, halfBeam * frames[frames.length - 1]!.length);
+    }
 
     return { axis: 'surface', positions, total, factor: total / result.hullExtent };
 }
@@ -352,7 +356,7 @@ function surfaceEstimate(stations: StationAxis, result: PlankingResult): string 
 /** Строка о режиме оси: для киля — пояснение, для развёртки — оценка. */
 function axisNote(stations: StationAxis, result: PlankingResult): string {
     return stations.axis === 'surface'
-        ? `Hull surface estimate: ${surfaceEstimate(stations, result)}, averaged over the plank bands.`
+        ? `Hull surface estimate: ${surfaceEstimate(stations, result)}; frame steps averaged over the plank bands, end gaps by the half-breadth.`
         : 'Stations along the keel, as in the table.';
 }
 
