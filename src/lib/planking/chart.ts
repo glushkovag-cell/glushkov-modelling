@@ -101,114 +101,32 @@ export function curveOf(result: PlankingResult): (x: number) => number {
 }
 
 /**
- * Сглаживающая (fair) кривая по точкам: кубический B-сплайн, подобранный
- * методом наименьших квадратов. В отличие от PCHIP не проходит точно через
- * каждую точку, а даёт плавное очертание корпуса; используется только для
- * рисования верхней диаграммы. При малом числе точек вырождается в PCHIP.
- */
-export function fairCurve(points: readonly Point[], controlPoints?: number): (x: number) => number {
-    const n = points.length;
-    const p = 3;
-    if (n < 4) return pchip(points);
-    if (n === 4) return pchip(points);
-    const count = Math.max(4, Math.min(9, controlPoints ?? Math.round(n / 2) + 1));
-    if (count >= n) return pchip(points);
-
-    const xs = points.map((point) => point.x);
-    const ys = points.map((point) => point.y);
-    const x0 = xs[0]!;
-    const x1 = xs[n - 1]!;
-    if (!(x1 > x0)) return pchip(points);
-
-    const interior = count - p - 1;
-    const knots: number[] = new Array(count + p + 1).fill(x0);
-    for (let j = 1; j <= interior; j += 1) {
-        knots[p + j] = x0 + ((x1 - x0) * j) / (interior + 1);
-    }
-    for (let i = count; i <= count + p; i += 1) knots[i] = x1;
-
-    const basis = (i: number, x: number): number => {
-        const rec = (index: number, degree: number): number => {
-            if (degree === 0) return knots[index]! <= x && x < knots[index + 1]! ? 1 : 0;
-            let left = 0;
-            let right = 0;
-            const d1 = knots[index + degree]! - knots[index]!;
-            const d2 = knots[index + degree + 1]! - knots[index + 1]!;
-            if (d1 > 0) left = ((x - knots[index]!) / d1) * rec(index, degree - 1);
-            if (d2 > 0) right = ((knots[index + degree + 1]! - x) / d2) * rec(index + 1, degree - 1);
-            return left + right;
-        };
-        return rec(i, p);
-    };
-
-    // В правом конце базисные функции полуоткрытые; берём предел чуть левее.
-    const end = x1 - (x1 - x0) * 1e-9;
-    const sampleX = xs.map((x) => Math.min(x, end));
-    const design = sampleX.map((x) => Array.from({ length: count }, (_, i) => basis(i, x)));
-    const normal: number[][] = Array.from({ length: count }, () => new Array<number>(count).fill(0));
-    const rhs = new Array<number>(count).fill(0);
-    for (let row = 0; row < n; row += 1) {
-        for (let i = 0; i < count; i += 1) {
-            const value = design[row]![i]!;
-            rhs[i] += value * ys[row]!;
-            for (let j = 0; j < count; j += 1) normal[i]![j] += value * design[row]![j]!;
-        }
-    }
-    const trace = normal.reduce((sum, row, i) => sum + row[i]!, 0);
-    for (let i = 0; i < count; i += 1) normal[i]![i] += trace * 1e-9;
-
-    // Гауссово исключение с выбором ведущего элемента.
-    const size = count;
-    for (let i = 0; i < size; i += 1) {
-        let pivot = i;
-        for (let row = i + 1; row < size; row += 1) {
-            if (Math.abs(normal[row]![i]!) > Math.abs(normal[pivot]![i]!)) pivot = row;
-        }
-        [normal[i], normal[pivot]] = [normal[pivot]!, normal[i]!];
-        [rhs[i], rhs[pivot]] = [rhs[pivot]!, rhs[i]!];
-        const divisor = normal[i]![i] || 1e-12;
-        for (let col = i; col < size; col += 1) normal[i]![col] /= divisor;
-        rhs[i] = rhs[i]! / divisor;
-        for (let row = 0; row < size; row += 1) {
-            if (row === i) continue;
-            const factor = normal[row]![i]!;
-            if (factor === 0) continue;
-            for (let col = i; col < size; col += 1) normal[row]![col] -= factor * normal[i]![col]!;
-            rhs[row] = rhs[row]! - factor * rhs[i]!;
-        }
-    }
-
-    const coefficients = rhs;
-    if (coefficients.some((value) => !Number.isFinite(value))) return pchip(points);
-    return (x: number): number => {
-        const value = Math.min(x, end);
-        let sum = 0;
-        for (let i = 0; i < count; i += 1) sum += coefficients[i]! * basis(i, value);
-        return sum;
-    };
-}
-
-/**
- * Обвод корпуса по трём обязательным точкам (крайние шпангоуты и мидель).
+ * Обвод корпуса по обязательным точкам.
  *
- * Сначала строится кривая по трём обязательным точкам, затем из остальных
- * замеров остаются только 50 % ближайших к ней — остальные считаются
- * выбросами и отбрасываются (не больше половины точек). По этому набору
- * кривая подбирается заново. Обязательные точки входят в набор всегда.
+ * Обязательные точки — форштевень и/или ахтерштевень (если зазоры больше
+ * нуля), первый и последний шпангоуты и мидель. Сначала по ним строится
+ * кривая PCHIP, затем из остальных замеров остаются только 50 % ближайших
+ * к ней — остальные считаются выбросами и отбрасываются (не больше половины
+ * точек). Итоговая кривая — PCHIP по обязательным и оставшимся точкам: она
+ * проходит через них и не выходит за их диапазон, поэтому короткий носовой
+ * зазор не даёт горба. Обязательные точки входят в набор всегда.
  */
 export function fairHullCurve(
     points: readonly Point[],
     options: { mandatory?: readonly Point[]; keepRatio?: number } = {},
 ): (x: number) => number {
     const sorted = [...points].sort((a, b) => a.x - b.x);
-    if (sorted.length < 5 && !(options.mandatory && options.mandatory.length >= 2)) return fairCurve(sorted);
+    if (sorted.length < 5 && !(options.mandatory && options.mandatory.length >= 2)) return pchip(sorted);
     const mandatory = (options.mandatory ?? [sorted[0]!, sorted[sorted.length - 1]!])
         .slice()
         .sort((a, b) => a.x - b.x)
         .filter((point, index, list) => index === 0 || point.x > list[index - 1]!.x);
-    if (mandatory.length < 2) return fairCurve(sorted);
+    if (mandatory.length < 2) return pchip(sorted);
     const mandatoryX = new Set(mandatory.map((point) => point.x));
-    const base = fairCurve(mandatory);
+    // Первая кривая — монотонный PCHIP по обязательным точкам: он не даёт
+    // выбросов за пределы опорных значений. B-сплайн здесь перелетал при
+    // коротком носовом зазоре (20 мм) и давал горб над миделем.
+    const base = pchip(mandatory);
     const rest = sorted.filter((point) => !mandatoryX.has(point.x));
     const ratio = Math.min(1, Math.max(0, options.keepRatio ?? 0.5));
     const keep = Math.max(0, Math.ceil(rest.length * ratio));
@@ -218,7 +136,9 @@ export function fairHullCurve(
         .slice(0, keep)
         .map((entry) => entry.point);
     const kept = [...mandatory, ...nearest].sort((a, b) => a.x - b.x);
-    return fairCurve(kept);
+    // Итоговая кривая — PCHIP по оставшимся точкам: проходит через них,
+    // но не выходит за их диапазон, поэтому горбов не возникает.
+    return pchip(kept);
 }
 
 /** Равномерная выборка функции на отрезке, включая концы. */
