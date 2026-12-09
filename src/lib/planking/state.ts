@@ -7,7 +7,7 @@
  */
 
 import { DEFAULTS } from './constants.ts';
-import type { InterpolationMethod, PlankingConstants, PlankingInput } from './types.ts';
+import type { PlankingConstants, PlankingInput } from './types.ts';
 
 export const MIN_FRAMES = 3;
 export const MAX_FRAMES = 60;
@@ -21,7 +21,6 @@ export interface PlankingFormState {
     stemToFirst: number | null;
     /** Расстояние от последнего шпангоута до ахтерштевня; null — 0. */
     lastToStern: number | null;
-    interpolation: InterpolationMethod;
     /** n значений; null — интерполяция. */
     lengths: Array<number | null>;
     /** n − 1 значений; null — расчётное расстояние. */
@@ -48,7 +47,6 @@ export function exampleState(): PlankingFormState {
         hullLength: null,
         stemToFirst: null,
         lastToStern: null,
-        interpolation: 'pchip',
         lengths,
         spacings: new Array(frameCount - 1).fill(null),
         constants: { ...DEFAULTS },
@@ -171,7 +169,6 @@ export function toInput(state: PlankingFormState): PlankingInput {
         hullLength: state.hullLength,
         stemToFirst: state.stemToFirst,
         lastToStern: state.lastToStern,
-        interpolation: state.interpolation,
         constants: { ...state.constants },
     };
 }

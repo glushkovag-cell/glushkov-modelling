@@ -16,7 +16,7 @@
  * перекрытием: линии с одинаковой координатой помогают совместить листы.
  */
 
-import { hullGirthCurve, sampleCurve } from './chart.ts';
+import { curveOf, sampleCurve } from './chart.ts';
 import { formatLength, formatWidth } from './format.ts';
 import { pchip } from './interpolate.ts';
 import type { PlankingResult } from './types.ts';
@@ -211,7 +211,7 @@ function edgePoints(
 ): EdgePoint[] {
     const planks = Math.max(1, result.plankCount);
     const frames = result.frames;
-    const girthAt = hullGirthCurve(result);
+    const girthAt = curveOf(result);
     if (stations.axis === 'keel') {
         return sampleCurve(girthAt, from, to, samples).map((point) => ({ x: point.x, y: point.y / planks }));
     }

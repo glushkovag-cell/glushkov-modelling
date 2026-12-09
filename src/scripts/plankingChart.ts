@@ -13,7 +13,6 @@
 import {
     curveOf,
     fairHullCurve,
-    hullGirthCurve,
     inverseLinearMap,
     labelStride,
     linearMap,
@@ -381,7 +380,7 @@ function plankChart(result: PlankingResult, width: number): string {
     const baseY = sy(0);
     const stockY = sy(stock);
 
-    const edge = plankEdge(result, hullGirthCurve(result), narrow ? 100 : 170);
+    const edge = plankEdge(result, curveOf(result), narrow ? 100 : 170);
     const edgeScreen = edge.map((point) => ({ x: sx(point.x), y: sy(point.y) }));
     const stockLine: Sample[] = edge.map((point) => ({ x: sx(point.x), y: stockY }));
     const baseLine: Sample[] = edge.map((point) => ({ x: sx(point.x), y: baseY }));
@@ -488,7 +487,7 @@ function layoutChart(result: PlankingResult, width: number): string {
     const axis = niceAxis(0, maxLength * 1.03, 4);
     const sx = linearMap(0, result.hullExtent, box.left, box.left + box.width);
     const sy = linearMap(axis.min, axis.max, box.top + box.height, box.top);
-    const curve = hullGirthCurve(result);
+    const curve = curveOf(result);
     const samples = narrow ? 100 : 170;
     const base = sampleCurve(curve, 0, result.hullExtent, samples);
     const hullTop: Sample[] = base.map((point) => ({ x: sx(point.x), y: sy(point.y) }));

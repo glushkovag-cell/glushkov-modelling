@@ -42,7 +42,6 @@ function init(container: HTMLElement): void {
     const plankWidthInput = $<HTMLInputElement>('[data-field="plankWidth"]');
     const midshipSelect = $<HTMLSelectElement>('[data-field="midshipIndex"]');
     const hullLengthInput = $<HTMLInputElement>('[data-field="hullLength"]');
-    const interpolationSelect = $<HTMLSelectElement>('[data-field="interpolation"]');
     const anchorFirst = $<HTMLInputElement>('[data-anchor="first"]');
     const anchorMid = $<HTMLInputElement>('[data-anchor="mid"]');
     const anchorLast = $<HTMLInputElement>('[data-anchor="last"]');
@@ -140,11 +139,6 @@ function init(container: HTMLElement): void {
 
     hullLengthInput.addEventListener('input', () => {
         state = { ...state, hullLength: parseNumber(hullLengthInput.value) };
-        update();
-    });
-
-    interpolationSelect.addEventListener('change', () => {
-        state = { ...state, interpolation: interpolationSelect.value === 'parabola' ? 'parabola' : 'pchip' };
         update();
     });
 
@@ -263,7 +257,6 @@ function init(container: HTMLElement): void {
         sync(plankWidthInput, state.plankWidth);
         midshipSelect.value = String(state.midshipIndex);
         sync(hullLengthInput, state.hullLength);
-        interpolationSelect.value = state.interpolation;
         for (const input of constantInputs) {
             const key = input.dataset.constant as keyof PlankingConstants;
             const value = state.constants[key];
