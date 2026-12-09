@@ -134,8 +134,11 @@ test('stationAxis keeps the keel positions by default', () => {
 test('stationAxis develops the hull surface with a small monotone correction', () => {
     const stations = stationAxis(result, 'surface');
     assert.equal(stations.positions.length, result.frames.length);
-    assert.equal(stations.positions[0], result.stemGap);
-    assert.ok(Math.abs(stations.positions.at(-1)! + result.sternGap - stations.total) < 1e-9);
+    // Носовой зазор разворачивается: обвод на форштевне сходится в 0,
+    // поэтому участок длиннее расстояния по килю.
+    assert.ok(stations.positions[0]! > result.stemGap, 'stem gap develops longer than the keel gap');
+    assert.ok(stations.positions[0]! < result.stemGap + result.frames[0]!.length);
+    assert.ok(Math.abs(stations.positions.at(-1)! - stations.total) < 1e-9);
     assert.ok(stations.total > result.hullExtent);
     assert.ok(stations.factor > 1 && stations.factor < 1.05, `factor ${stations.factor}`);
     for (let i = 1; i < stations.positions.length; i += 1) {

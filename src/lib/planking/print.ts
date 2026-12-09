@@ -16,7 +16,7 @@
  * перекрытием: линии с одинаковой координатой помогают совместить листы.
  */
 
-import { curveOf, sampleCurve } from './chart.ts';
+import { hullGirthCurve, sampleCurve } from './chart.ts';
 import { formatLength, formatWidth } from './format.ts';
 import { pchip } from './interpolate.ts';
 import type { PlankingResult } from './types.ts';
@@ -79,20 +79,24 @@ export function stationAxis(result: PlankingResult, axis: PrintAxis = 'keel'): S
         magnitudes.push(Math.hypot((a / 2) * Math.sin(theta), b * (1 - Math.cos(theta))));
     }
 
-    // Носовой зазор до первого шпангоута: обвод на форштевне принят равным
-    // обводу первого шпангоута, поэтому участок идёт по килю без поправки.
-    let total = result.stemGap;
+    const step = (dx: number, dL: number): number => {
+        let sum = 0;
+        for (const magnitude of magnitudes) sum += Math.hypot(dx, dL * magnitude);
+        return sum / magnitudes.length;
+    };
+
+    // На форштевне и ахтерштевне обвод сходится в точку: полуобвод там 0,
+    // а не равен крайнему шпангоуту. Поэтому зазоры — не просто расстояние
+    // по килю, а участки с изменением обвода (перегиб у форштевня/кормы).
+    let total = result.stemGap > 0 ? step(result.stemGap, frames[0]!.length) : 0;
     positions[0] = total;
     for (let i = 1; i < frames.length; i += 1) {
         const dx = frames[i]!.x - frames[i - 1]!.x;
         const dL = frames[i]!.length - frames[i - 1]!.length;
-        let step = 0;
-        for (const magnitude of magnitudes) step += Math.hypot(dx, dL * magnitude);
-        total += step / magnitudes.length;
+        total += step(dx, dL);
         positions[i] = total;
     }
-    // Кормовой зазор — такой же прямой участок до ахтерштевня.
-    total += result.sternGap;
+    if (result.sternGap > 0) total += step(result.sternGap, frames[frames.length - 1]!.length);
 
     return { axis: 'surface', positions, total, factor: total / result.hullExtent };
 }
@@ -200,12 +204,7 @@ function edgePoints(
 ): EdgePoint[] {
     const planks = Math.max(1, result.plankCount);
     const frames = result.frames;
-    const curve = curveOf(result);
-    const first = frames[0]!;
-    const last = frames[frames.length - 1]!;
-    // За форштевнем и ахтерштевнем обвод не продолжается: кромка планки
-    // идёт по ширине крайнего шпангоута, пока не закончится зазор.
-    const girthAt = (x: number): number => (x <= first.x ? first.length : x >= last.x ? last.length : curve(x));
+    const girthAt = hullGirthCurve(result);
     if (stations.axis === 'keel') {
         return sampleCurve(girthAt, from, to, samples).map((point) => ({ x: point.x, y: point.y / planks }));
     }
