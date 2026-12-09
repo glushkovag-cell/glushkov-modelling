@@ -192,8 +192,18 @@ function init(container: HTMLElement): void {
     rows.addEventListener('input', (event) => {
         const input = event.target;
         if (!(input instanceof HTMLInputElement)) return;
-        const index = Number(input.dataset.index);
         const value = parseNumber(input.value);
+        if (input.dataset.kind === 'stem-gap') {
+            state = { ...state, stemToFirst: value };
+            update();
+            return;
+        }
+        if (input.dataset.kind === 'stern-gap') {
+            state = { ...state, lastToStern: value };
+            update();
+            return;
+        }
+        const index = Number(input.dataset.index);
         if (input.dataset.kind === 'length') state = setLength(state, index, value);
         else if (input.dataset.kind === 'spacing') state = setSpacing(state, index, value);
         else return;
@@ -337,18 +347,42 @@ function init(container: HTMLElement): void {
 
     function buildRows(frameCount: number): void {
         const fragment = document.createDocumentFragment();
+
+        // Строка носового зазора: сегмент stem–1 без данных шпангоута.
+        const stem = document.createElement('tr');
+        stem.className = 'pk-row--gap';
+        stem.dataset.gap = 'stem';
+        stem.innerHTML = `
+          <th scope="row"><span class="pk-frame">stem–1</span></th>
+          <td class="pk-col-detail">
+            <input class="pk-input pk-cell-input" type="text" inputmode="decimal" autocomplete="off"
+                   data-kind="stem-gap"
+                   aria-label="Distance from the stem to frame 1, mm" />
+            <span class="pk-source" data-role="gap-source"></span>
+          </td>
+          <td class="pk-col-detail pk-num" data-role="x">0</td>
+          <td class="pk-num">—</td>
+          <td class="pk-num">—</td>
+          <td class="pk-num">—</td>
+          <td class="pk-col-detail"></td>`;
+        fragment.append(stem);
+
         for (let index = 1; index <= frameCount; index += 1) {
             const tr = document.createElement('tr');
             tr.dataset.frame = String(index);
+            const pair = index < frameCount ? `${index}–${index + 1}` : `${index}–stern`;
             tr.innerHTML = `
-              <th scope="row"><span class="pk-frame">${index}</span><span class="pk-frame-tag" hidden>MID</span></th>
+              <th scope="row"><span class="pk-frame">${pair}</span><span class="pk-frame-tag" hidden>MID</span></th>
               <td class="pk-col-detail">${
                   index < frameCount
                       ? `<input class="pk-input pk-cell-input" type="text" inputmode="decimal" autocomplete="off"
                            data-kind="spacing" data-index="${index}"
                            aria-label="Spacing between frames ${index} and ${index + 1}, mm" />
                          <span class="pk-source" data-role="spacing-source"></span>`
-                      : '<span class="pk-source">—</span>'
+                      : `<input class="pk-input pk-cell-input" type="text" inputmode="decimal" autocomplete="off"
+                           data-kind="stern-gap"
+                           aria-label="Distance from frame ${index} to the sternpost, mm" />
+                         <span class="pk-source" data-role="gap-source"></span>`
               }</td>
               <td class="pk-col-detail pk-num" data-role="x"></td>
               <td>
@@ -376,7 +410,19 @@ function init(container: HTMLElement): void {
     }
 
     function renderRows(result: PlankingResult): void {
-        for (const tr of rows.querySelectorAll<HTMLTableRowElement>('tr')) {
+        const stemRow = rows.querySelector<HTMLTableRowElement>('tr[data-gap="stem"]');
+        if (stemRow) {
+            const input = stemRow.querySelector<HTMLInputElement>('[data-kind="stem-gap"]')!;
+            sync(input, state.stemToFirst);
+            input.placeholder = result.ok ? formatLength(result.stemGap) : '—';
+            const source = stemRow.querySelector<HTMLElement>('[data-role="gap-source"]')!;
+            source.dataset.source = state.stemToFirst !== null ? 'entered' : 'auto';
+            source.textContent = state.stemToFirst !== null ? 'entered' : 'auto';
+            markField(input, result.issues.find((issue) => issue.field === 'stemToFirst'));
+            stemRow.querySelector<HTMLElement>('[data-role="x"]')!.textContent = '0';
+        }
+
+        for (const tr of rows.querySelectorAll<HTMLTableRowElement>('tr[data-frame]')) {
             const index = Number(tr.dataset.frame);
             const frame = result.ok ? result.frames[index - 1] : undefined;
             const isMid = index === state.midshipIndex;
@@ -406,6 +452,16 @@ function init(container: HTMLElement): void {
                     spacingInput,
                     result.issues.find((i) => i.code === 'spacing_invalid' && i.frameIndex === index),
                 );
+            }
+
+            const sternInput = tr.querySelector<HTMLInputElement>('[data-kind="stern-gap"]');
+            if (sternInput) {
+                sync(sternInput, state.lastToStern);
+                sternInput.placeholder = result.ok ? formatLength(result.sternGap) : '—';
+                const source = tr.querySelector<HTMLElement>('[data-role="gap-source"]')!;
+                source.dataset.source = state.lastToStern !== null ? 'entered' : 'auto';
+                source.textContent = state.lastToStern !== null ? 'entered' : 'auto';
+                markField(sternInput, result.issues.find((issue) => issue.field === 'lastToStern'));
             }
 
             tr.querySelector<HTMLElement>('[data-role="x"]')!.textContent = frame ? formatLength(frame.x) : '—';
@@ -476,13 +532,14 @@ function summaryItem(label: string, value: string, unit?: string): HTMLElement {
 }
 
 function hullHintText(result: PlankingResult): string {
+    const total = `Stem to sternpost: ${formatLength(result.hullExtent)} mm.`;
     switch (result.hullLengthSource) {
         case 'estimated':
-            return `Estimated from the midship girth: ${formatLength(result.hullLength)} mm. Affects frame positions only.`;
+            return `Estimated from the midship girth: ${formatLength(result.hullLength)} mm between the first and last frames. ${total}`;
         case 'spacings':
-            return `Sum of spacings: ${formatLength(result.hullLength)} mm.`;
+            return `Sum of spacings: ${formatLength(result.hullLength)} mm between the first and last frames. ${total}`;
         default:
-            return '';
+            return total;
     }
 }
 

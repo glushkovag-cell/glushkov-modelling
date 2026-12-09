@@ -325,9 +325,49 @@ test('extra spacings after a frame-count change are discarded with a notice', ()
 });
 
 test('a short spacing list is padded with computed values', () => {
-    const result = computePlanks({ ...REFERENCE(), spacings: [20], hullLength: 200 });
+    const result = computePlanks({
+        ...REFERENCE(),
+        spacings: [20],
+        hullLength: 200,
+        stemToFirst: 0,
+        lastToStern: 0,
+    });
     assert.deepEqual(result.spacings.map((g) => g.value), [20, 60, 60, 60]);
     assert.deepEqual(result.frames.map((f) => f.x), [0, 20, 80, 140, 200]);
+});
+
+test('the stem gap defaults to one uniform spacing and extends the hull', () => {
+    const result = computePlanks({ ...REFERENCE(), hullLength: 200 });
+    assert.equal(result.hullLength, 200);
+    assert.equal(result.stemGap, 50);
+    assert.equal(result.sternGap, 0);
+    assert.equal(result.hullExtent, 250);
+    assert.deepEqual(result.frames.map((f) => f.x), [50, 100, 150, 200, 250]);
+    assert.equal(result.frames[0]!.width, 30 / result.plankCount);
+});
+
+test('entered stem and stern gaps extend the hull without changing the widths', () => {
+    const result = computePlanks({ ...REFERENCE(), hullLength: 200, stemToFirst: 30, lastToStern: 20 });
+    assert.equal(result.stemGap, 30);
+    assert.equal(result.sternGap, 20);
+    assert.equal(result.hullExtent, 250);
+    assert.deepEqual(result.frames.map((f) => f.x), [30, 80, 130, 180, 230]);
+    assert.equal(result.frames[2]!.width, 48 / result.plankCount);
+});
+
+test('zero gaps end the hull at the first and last frames', () => {
+    const result = computePlanks({ ...REFERENCE(), hullLength: 200, stemToFirst: 0, lastToStern: 0 });
+    assert.equal(result.stemGap, 0);
+    assert.equal(result.sternGap, 0);
+    assert.equal(result.hullExtent, 200);
+    assert.deepEqual(result.frames.map((f) => f.x), [0, 50, 100, 150, 200]);
+});
+
+test('invalid stem and stern gaps are rejected', () => {
+    assert.ok(codes({ ...REFERENCE(), stemToFirst: -5 }).includes('gap_invalid'));
+    assert.ok(codes({ ...REFERENCE(), lastToStern: Number.NaN }).includes('gap_invalid'));
+    const result = computePlanks({ ...REFERENCE(), stemToFirst: -5 });
+    assert.equal(result.ok, false);
 });
 
 test('frame positions affect interpolated widths', () => {

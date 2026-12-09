@@ -44,7 +44,7 @@ const newsFlag = hasFreshNews(allNews);
 
       <header class="tools-head">
         <span class="eyebrow">Workshop tools</span>
-        <h1>Planking calculator</h1>
+        <h1>Planking calculator <span class="pk-beta">beta</span></h1>
         <p class="tools-lede">
           Measure the girth along each frame from the keel to the sheer, enter
           your plank width, and get the number of planks per side and the width
@@ -295,8 +295,9 @@ const newsFlag = hasFreshNews(allNews);
                 <span class="pk-chart__title">Half-breadth at every frame</span>
                 <span class="pk-chart__hint">
                   Estimated from the girth with the hull constants:
-                  B/2&nbsp;=&nbsp;a·L/2. The line is a fair hull curve through the first,
-                  last and midship frames; the faint dots are estimated values.
+                  B/2&nbsp;=&nbsp;a·L/2. The line is a fair hull curve through the stem and
+                  sternpost (when set), the first and last frames and the midship; the
+                  faint dots are estimated values.
                   Dragging a dot or using the arrow keys changes the girth
                   <strong>L</strong> — the other numbers are derived from it.
                 </span>
@@ -355,9 +356,9 @@ const newsFlag = hasFreshNews(allNews);
             <table class="pk-table">
               <thead>
                 <tr>
-                  <th scope="col" class="pk-col-frame">Frame</th>
+                  <th scope="col" class="pk-col-frame">Frame / segment</th>
                   <th scope="col" class="pk-col-detail">Spacing, mm</th>
-                  <th scope="col" class="pk-col-detail">x, mm</th>
+                  <th scope="col" class="pk-col-detail">x from stem, mm</th>
                   <th scope="col">Girth L, mm</th>
                   <th scope="col">Width w, mm</th>
                   <th scope="col">Taper t, mm</th>
@@ -374,8 +375,10 @@ const newsFlag = hasFreshNews(allNews);
             w<sub>i</sub>&nbsp;=&nbsp;L<sub>i</sub>&nbsp;/&nbsp;N; taper
             t<sub>i</sub>&nbsp;=&nbsp;w&nbsp;−&nbsp;w<sub>i</sub> is taken off the upper
             edge. Typing a girth or a spacing fixes it; clearing the cell returns it
-            to the calculated value shown in grey. Spacing is the distance along
-            the keel to the next frame.
+            to the calculated value shown in grey. Each row is a segment: the
+            <em>stem–1</em> row holds the gap to the stem, <em>1–2 … 13–14</em> the
+            frame spacings, and the last row <em>n–stern</em> the gap to the
+            sternpost.
           </p>
         </div>
       </div>
@@ -999,6 +1002,21 @@ const newsFlag = hasFreshNews(allNews);
   .pk-chart__hint strong {
     color: var(--color-primary);
   }
+
+  .pk-beta {
+    display: inline-block;
+    margin-left: 0.45em;
+    padding: 0.12em 0.5em;
+    border: 1px solid var(--color-primary);
+    border-radius: 999px;
+    color: var(--color-primary);
+    font-size: 0.32em;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    vertical-align: 0.55em;
+  }
+
 
   .pk-chart__plot {
     position: relative;

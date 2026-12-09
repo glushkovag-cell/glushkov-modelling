@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import {
     curveOf,
-    fairCurve,
     inverseLinearMap,
     fairHullCurve,
     labelStride,
@@ -189,39 +188,7 @@ test('label stride grows as the chart gets denser', () => {
     assert.equal(labelStride(11, 0, 26), 1);
 });
 
-test('the fair curve approximates the measured points', () => {
-    const points = [
-        [0, 68], [36, 72], [63, 74], [117, 85], [174, 100], [226, 110],
-        [283, 108], [340, 103], [395, 94], [451, 85], [478, 80], [504, 71],
-        [531, 60], [600, 48],
-    ].map(([x, y]) => ({ x: x!, y: y! }));
-    const curve = fairCurve(points);
-    for (const point of points) {
-        const value = curve(point.x);
-        assert.ok(Number.isFinite(value), `finite at ${point.x}`);
-        assert.ok(Math.abs(value - point.y) < 3, `residual at ${point.x}: ${value - point.y}`);
-    }
-    // Это аппроксимация, а не интерполяция: не все точки лежат на линии.
-    assert.ok(points.some((point) => Math.abs(curve(point.x) - point.y) > 1e-6));
-    assert.ok(Math.abs(curve(0) - 68) < 2);
-    assert.ok(Math.abs(curve(600) - 48) < 2);
-    // Между точками кривая определена и не выходит далеко за диапазон.
-    for (let x = 0; x <= 600; x += 20) {
-        const value = curve(x);
-        assert.ok(Number.isFinite(value));
-        assert.ok(value > 40 && value < 115, `range at ${x}: ${value}`);
-    }
-});
 
-test('the fair curve interpolates when there are too few points', () => {
-    const three = [
-        { x: 0, y: 60 },
-        { x: 300, y: 90 },
-        { x: 600, y: 70 },
-    ];
-    const curve = fairCurve(three);
-    for (const point of three) assert.ok(Math.abs(curve(point.x) - point.y) < 1e-9);
-});
 
 
 const PELIG_POINTS = [

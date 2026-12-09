@@ -13,6 +13,7 @@
 import {
     curveOf,
     fairHullCurve,
+    hullGirthCurve,
     inverseLinearMap,
     labelStride,
     linearMap,
@@ -147,7 +148,7 @@ function pickFrameLabels(
     minGap: number,
 ): number[] {
     const count = result.frames.length;
-    const stride = labelStride(count, sx(result.hullLength) - sx(0), minGap);
+    const stride = labelStride(count, sx(result.hullExtent) - sx(0), minGap);
     const wanted: number[] = [];
     for (let index = 1; index <= count; index += 1) {
         if ((index - 1) % stride === 0) wanted.push(index);
@@ -206,7 +207,8 @@ function curveChart(
     const maxLength = Math.max(...lengths);
     const maxHalfBeam = Math.max(...halfBeams);
     const axis = axisOverride ?? niceAxis(0, maxHalfBeam * 1.06, 4);
-    const sx = linearMap(0, result.hullLength, box.left, box.left + box.width);
+    const extent = result.hullExtent;
+    const sx = linearMap(0, extent, box.left, box.left + box.width);
     const sy = linearMap(axis.min, axis.max, box.top + box.height, box.top);
     const curve = curveOf(result);
     // Линия — сглаживающая кривая по измеренным точкам, чтобы очертание
@@ -214,20 +216,26 @@ function curveChart(
     const measured = result.frames
         .filter((frame) => frame.source === 'measured')
         .map((frame) => ({ x: frame.x, y: frame.length * halfBeam }));
-    const midshipFrame = result.frames[result.midshipIndex - 1];
+    const first = result.frames[0]!;
+    const last = result.frames[result.frames.length - 1]!;
+    const midshipFrame = result.frames[result.midshipIndex - 1]!;
+    // Обязательные точки: форштевень (если есть носовой зазор), первый
+    // шпангоут, мидель, последний шпангоут и ахтерштевень (если есть
+    // кормовой зазор). В крайних точках полуширина равна нулю.
     const mandatory = [
-        measured[0]!,
-        { x: midshipFrame!.x, y: midshipFrame!.length * halfBeam },
-        measured[measured.length - 1]!,
+        ...(result.stemGap > 0 ? [{ x: 0, y: 0 }] : []),
+        { x: first.x, y: first.length * halfBeam },
+        { x: midshipFrame.x, y: midshipFrame.length * halfBeam },
+        { x: last.x, y: last.length * halfBeam },
+        ...(result.sternGap > 0 ? [{ x: extent, y: 0 }] : []),
     ];
-    const drawCurve =
-        measured.length >= 4 ? fairHullCurve(measured, { mandatory }) : (x: number) => curve(x) * halfBeam;
-    const points = sampleCurve(drawCurve, 0, result.hullLength, narrow ? 100 : 170).map((point) => ({
+    const drawCurve = fairHullCurve(measured, { mandatory });
+    const points = sampleCurve(drawCurve, 0, extent, narrow ? 100 : 170).map((point) => ({
         x: sx(point.x),
         y: sy(point.y),
     }));
     const line = pathOf(points);
-    const area = `${line} L${svgNumber(sx(result.hullLength))} ${svgNumber(sy(axis.min))} L${svgNumber(
+    const area = `${line} L${svgNumber(sx(extent))} ${svgNumber(sy(axis.min))} L${svgNumber(
         sx(0),
     )} ${svgNumber(sy(axis.min))} Z`;
 
@@ -242,6 +250,21 @@ function curveChart(
                 r: measured ? 4.4 : 3.2,
             });
         })
+        .join('');
+
+    // Крайние точки обвода (форштевень и ахтерштевень) — тоже опорные.
+    const endMarkers = [
+        ...(result.stemGap > 0 ? [{ x: 0, y: 0 }] : []),
+        ...(result.sternGap > 0 ? [{ x: extent, y: 0 }] : []),
+    ]
+        .map((point) =>
+            el('circle', {
+                class: 'pk-dot pk-dot--end',
+                cx: sx(point.x),
+                cy: sy(point.y),
+                r: 3.4,
+            }),
+        )
         .join('');
 
     const midship = result.frames[result.midshipIndex - 1];
@@ -290,9 +313,9 @@ function curveChart(
             width: W,
             height,
             role: 'group',
-            'aria-label': `Estimated half-breadth along ${result.frames.length} frames: ${formatLength(
+            'aria-label': `Estimated half-breadth from stem to sternpost: ${formatLength(
                 Math.min(...halfBeams),
-            )} to ${formatLength(maxHalfBeam)} millimetres, from girths ${formatLength(
+            )} to ${formatLength(maxHalfBeam)} millimetres on ${result.frames.length} frames, from girths ${formatLength(
                 Math.min(...lengths),
             )} to ${formatLength(maxLength)} millimetres`,
         },
@@ -309,12 +332,13 @@ function curveChart(
             el('path', { class: 'pk-curve', d: line }) +
             midshipMark +
             markers +
+            endMarkers +
             handles +
             text('B/2, mm', box.left, top - 4, 'pk-note', 'start') +
             frameLabelsMarkup(result, sx, box.top + box.height + 18, 22),
     );
 
-    const millimetresPerPixel = result.hullLength / Math.max(1, box.width);
+    const millimetresPerPixel = extent / Math.max(1, box.width);
     const hit: CurveHit = {
         width: W,
         height,
@@ -325,7 +349,7 @@ function curveChart(
             return Math.min(axis.max / halfBeam, Math.max(0.1, length));
         },
         frameAt(pixelX) {
-            const modelX = inverseLinearMap(0, result.hullLength, box.left, box.left + box.width)(pixelX);
+            const modelX = inverseLinearMap(0, extent, box.left, box.left + box.width)(pixelX);
             const index = nearestFrameIndex(result.frames, modelX);
             if (index === null) return null;
             const frame = result.frames[index - 1]!;
@@ -352,12 +376,12 @@ function plankChart(result: PlankingResult, width: number): string {
     const minWidth = result.constants.minWidth;
     const maxWidth = Math.max(stock, ...result.frames.map((frame) => frame.width));
     const axis = niceAxis(0, maxWidth * 1.12, narrow ? 3 : 4);
-    const sx = linearMap(0, result.hullLength, box.left, box.left + box.width);
+    const sx = linearMap(0, result.hullExtent, box.left, box.left + box.width);
     const sy = linearMap(axis.min, axis.max, box.top + box.height, box.top);
     const baseY = sy(0);
     const stockY = sy(stock);
 
-    const edge = plankEdge(result, curveOf(result), narrow ? 100 : 170);
+    const edge = plankEdge(result, hullGirthCurve(result), narrow ? 100 : 170);
     const edgeScreen = edge.map((point) => ({ x: sx(point.x), y: sy(point.y) }));
     const stockLine: Sample[] = edge.map((point) => ({ x: sx(point.x), y: stockY }));
     const baseLine: Sample[] = edge.map((point) => ({ x: sx(point.x), y: baseY }));
@@ -462,11 +486,11 @@ function layoutChart(result: PlankingResult, width: number): string {
     const lengths = result.frames.map((frame) => frame.length);
     const maxLength = Math.max(...lengths);
     const axis = niceAxis(0, maxLength * 1.03, 4);
-    const sx = linearMap(0, result.hullLength, box.left, box.left + box.width);
+    const sx = linearMap(0, result.hullExtent, box.left, box.left + box.width);
     const sy = linearMap(axis.min, axis.max, box.top + box.height, box.top);
-    const curve = curveOf(result);
+    const curve = hullGirthCurve(result);
     const samples = narrow ? 100 : 170;
-    const base = sampleCurve(curve, 0, result.hullLength, samples);
+    const base = sampleCurve(curve, 0, result.hullExtent, samples);
     const hullTop: Sample[] = base.map((point) => ({ x: sx(point.x), y: sy(point.y) }));
     const hullBase: Sample[] = base.map((point) => ({ x: sx(point.x), y: sy(0) }));
 

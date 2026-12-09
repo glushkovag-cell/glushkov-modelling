@@ -288,3 +288,45 @@ test('clearing the saved session removes it', () => {
     assert.equal(storage.value, null);
     assert.equal(loadSavedSession(storage), null);
 });
+
+test('a v1 preset ends the hull at the frames', () => {
+    const v1 = {
+        schemaVersion: 1,
+        units: 'mm',
+        generatedAt: '',
+        frameCount: 5,
+        plankWidth: 5,
+        midshipIndex: 3,
+        hullLength: 200,
+        interpolation: 'pchip',
+        constants: { ...DEFAULTS },
+        frames: [
+            { index: 1, length: 30 },
+            { index: 3, length: 48 },
+            { index: 5, length: 36 },
+        ],
+        spacings: [],
+    };
+    const parsed = parsePresetJson(JSON.stringify(v1));
+    assert.ok(parsed.ok);
+    assert.equal(parsed.state.stemToFirst, 0);
+    assert.equal(parsed.state.lastToStern, 0);
+    assert.equal(computePlanks(toInput(parsed.state)).hullExtent, 200);
+});
+
+test('a v2 preset keeps the stem and stern gaps', () => {
+    const state = { ...exampleState(), stemToFirst: 12, lastToStern: 7 };
+    const preset = buildPreset(state);
+    assert.equal(preset.schemaVersion, 2);
+    assert.equal(preset.stemToFirst, 12);
+    assert.equal(preset.lastToStern, 7);
+    const parsed = parsePresetJson(serializePreset(preset));
+    assert.ok(parsed.ok);
+    assert.equal(parsed.state.stemToFirst, 12);
+    assert.equal(parsed.state.lastToStern, 7);
+
+    const defaults = parsePresetJson(serializePreset(buildPreset(exampleState())));
+    assert.ok(defaults.ok);
+    assert.equal(defaults.state.stemToFirst, null);
+    assert.equal(defaults.state.lastToStern, null);
+});
