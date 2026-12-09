@@ -80,14 +80,3 @@ export function pchip(points: readonly Point[]): (x: number) => number {
         );
     };
 }
-
-/** Парабола Лагранжа ровно по трём точкам. */
-export function parabola(points: readonly Point[]): (x: number) => number {
-    if (points.length !== 3) throw new RangeError('Parabola requires exactly three points');
-    const [p0, p1, p2] = points as [Point, Point, Point];
-    if (!(p0.x < p1.x && p1.x < p2.x)) throw new RangeError('x must be strictly increasing');
-    return (x: number): number =>
-        (p0.y * ((x - p1.x) * (x - p2.x))) / ((p0.x - p1.x) * (p0.x - p2.x)) +
-        (p1.y * ((x - p0.x) * (x - p2.x))) / ((p1.x - p0.x) * (p1.x - p2.x)) +
-        (p2.y * ((x - p0.x) * (x - p1.x))) / ((p2.x - p0.x) * (p2.x - p1.x));
-}

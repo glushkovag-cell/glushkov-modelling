@@ -12,7 +12,7 @@
 
 import { DEFAULTS } from './constants.ts';
 import { defaultMidship, MAX_FRAMES, MIN_FRAMES, type PlankingFormState } from './state.ts';
-import type { InterpolationMethod, PlankingConstants } from './types.ts';
+import type { PlankingConstants } from './types.ts';
 
 export const PRESET_SCHEMA_VERSION = 2;
 
@@ -41,7 +41,6 @@ export interface PlankingPreset {
     stemToFirst: number | null;
     /** Расстояние от последнего шпангоута до ахтерштевня; null — 0. */
     lastToStern: number | null;
-    interpolation: InterpolationMethod;
     constants: PlankingConstants;
     frames: PresetFrame[];
     spacings: PresetSpacing[];
@@ -95,7 +94,6 @@ export function buildPreset(state: PlankingFormState): PlankingPreset {
         hullLength: positiveOrNull(state.hullLength),
         stemToFirst: nonNegativeOrNull(state.stemToFirst),
         lastToStern: nonNegativeOrNull(state.lastToStern),
-        interpolation: state.interpolation,
         constants,
         frames: state.lengths.flatMap((length, i) => {
             const value = positiveOrNull(length);
@@ -202,14 +200,6 @@ export function parsePresetJson(text: string): PresetParseResult {
         }
     }
 
-    let interpolation: InterpolationMethod = 'pchip';
-    if (parsed.interpolation !== undefined) {
-        if (parsed.interpolation === 'pchip' || parsed.interpolation === 'parabola') {
-            interpolation = parsed.interpolation;
-        } else {
-            fail('interpolation', 'Unknown interpolation method.');
-        }
-    }
 
     const constants: PlankingConstants = { ...DEFAULTS };
     if (parsed.constants !== undefined) {
@@ -306,7 +296,6 @@ export function parsePresetJson(text: string): PresetParseResult {
         hullLength,
         stemToFirst,
         lastToStern,
-        interpolation,
         lengths,
         spacings,
         constants,
@@ -322,7 +311,6 @@ export function parsePresetJson(text: string): PresetParseResult {
         hullLength,
         stemToFirst,
         lastToStern,
-        interpolation,
         constants,
         frames: [...measured.entries()]
             .sort((a, b) => a[0] - b[0])

@@ -17,8 +17,6 @@ export interface PlankingConstants {
     minWidth: number;
 }
 
-export type InterpolationMethod = 'pchip' | 'parabola';
-
 /** Замер длины вдоль шпангоута от киля до верхней линии обшивки. */
 export interface FrameMeasurement {
     index: number;
@@ -58,8 +56,6 @@ export interface PlankingInput {
      * null/undefined — 0: корпус заканчивается последним шпангоутом (транец).
      */
     lastToStern?: number | null;
-    /** Метод интерполяции; по умолчанию PCHIP. */
-    interpolation?: InterpolationMethod;
     /** Переопределение констант; недостающие берутся из DEFAULTS. */
     constants?: Partial<PlankingConstants>;
 }
@@ -85,7 +81,6 @@ export type IssueCode =
     | 'interpolated_nonpositive'
     | 'midship_not_max'
     | 'hull_length_mismatch'
-    | 'parabola_fallback'
     | 'hull_length_estimated'
     | 'stealer_required'
     | 'drop_plank_suggested';
@@ -169,7 +164,6 @@ export interface PlankingResult {
     sternGap: number;
     /** Полная длина от форштевня до ахтерштевня, мм. */
     hullExtent: number;
-    interpolation: InterpolationMethod;
     constants: PlankingConstants;
     /** n − 1 расстояний между шпангоутами. */
     spacings: SpacingResult[];

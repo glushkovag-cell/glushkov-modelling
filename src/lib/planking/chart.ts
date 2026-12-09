@@ -6,7 +6,7 @@
  * src/scripts/plankingChart.ts. Все длины — в миллиметрах модели.
  */
 
-import { parabola, pchip, type Point } from './interpolate.ts';
+import { pchip, type Point } from './interpolate.ts';
 import type { FrameResult, PlankingResult } from './types.ts';
 
 export interface Sample {
@@ -96,7 +96,6 @@ export function curveOf(result: PlankingResult): (x: number) => number {
         const value = result.frames[0]?.length ?? result.plankWidth;
         return () => value;
     }
-    if (result.interpolation === 'parabola' && points.length === 3) return parabola(points);
     return pchip(points);
 }
 
@@ -154,19 +153,6 @@ export function sampleCurve(
         const x = from + (span * i) / (n - 1);
         return { x, y: curve(x) };
     });
-}
-
-/**
- * Обвод корпуса для шаблона и раскладки: за крайними шпангоутами обвод
- * не продолжается — кромка идёт по ширине крайнего шпангоута, пока не
- * закончится носовой или кормовой зазор.
- */
-export function hullGirthCurve(result: PlankingResult): (x: number) => number {
-    const curve = curveOf(result);
-    const first = result.frames[0];
-    const last = result.frames[result.frames.length - 1];
-    if (!first || !last) return curve;
-    return (x) => (x <= first.x ? first.length : x >= last.x ? last.length : curve(x));
 }
 
 /** Путь по точкам в координатах SVG. */

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DEFAULTS, HULL_SAMPLES, deriveConstants } from '../src/lib/planking/constants.ts';
-import { parabola, pchip } from '../src/lib/planking/interpolate.ts';
+import { pchip } from '../src/lib/planking/interpolate.ts';
 import {
     computePlanks,
     estimateHullLength,
@@ -71,21 +71,9 @@ test('PCHIP does not overshoot the midship maximum', () => {
     for (let x = 0; x <= 4; x += 0.05) assert.ok(f(x) <= 48 + 1e-9);
 });
 
-test('parabola passes through three points', () => {
-    const f = parabola([
-        { x: 0, y: 30 },
-        { x: 2, y: 48 },
-        { x: 4, y: 36 },
-    ]);
-    close(f(0), 30);
-    close(f(1), 42.75);
-    close(f(2), 48);
-    close(f(4), 36);
-});
 
-test('interpolators reject unsorted points', () => {
+test('the interpolator rejects unsorted points', () => {
     assert.throws(() => pchip([{ x: 1, y: 1 }, { x: 0, y: 2 }]), RangeError);
-    assert.throws(() => parabola([{ x: 0, y: 1 }, { x: 0, y: 2 }, { x: 1, y: 3 }]), RangeError);
 });
 
 // --- Константы -------------------------------------------------------------
@@ -231,18 +219,6 @@ test('minWidth override changes drop-plank threshold', () => {
     assert.equal(result.frames[4]!.dropPlank, null);
 });
 
-test('parabola is used with three anchors and falls back otherwise', () => {
-    const three = computePlanks({ ...REFERENCE(), interpolation: 'parabola' });
-    assert.equal(three.interpolation, 'parabola');
-    close(three.frames[1]!.length, 42.75);
-
-    const four = REFERENCE();
-    four.interpolation = 'parabola';
-    four.measurements.push({ index: 2, length: 40 });
-    const result = computePlanks(four);
-    assert.equal(result.interpolation, 'pchip');
-    assert.ok(result.issues.some((i) => i.code === 'parabola_fallback'));
-});
 
 test('all spacings entered override an entered hull length with a warning', () => {
     const result = computePlanks({ ...REFERENCE(), spacings: [50, 50, 50, 50], hullLength: 250 });

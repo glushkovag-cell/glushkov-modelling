@@ -16,11 +16,10 @@
  */
 
 import { DEFAULTS } from './constants.ts';
-import { parabola, pchip, type Point } from './interpolate.ts';
+import { pchip, type Point } from './interpolate.ts';
 import type {
     FrameResult,
     HullLengthSource,
-    InterpolationMethod,
     PlankingConstants,
     PlankingInput,
     PlankingIssue,
@@ -301,7 +300,6 @@ function emptyResult(
     input: PlankingInput,
     issues: PlankingIssue[],
     constants: PlankingConstants,
-    interpolation: InterpolationMethod,
 ): PlankingResult {
     return {
         ok: false,
@@ -314,7 +312,6 @@ function emptyResult(
         stemGap: 0,
         sternGap: 0,
         hullExtent: 0,
-        interpolation,
         constants,
         spacings: [],
         frames: [],
@@ -324,10 +321,9 @@ function emptyResult(
 /** Полный расчёт. При ошибках ввода возвращает ok = false и пустую таблицу. */
 export function computePlanks(input: PlankingInput): PlankingResult {
     const constants = resolveConstants(input.constants);
-    const requested: InterpolationMethod = input.interpolation ?? 'pchip';
     const issues = validate(input);
     if (issues.some((i) => i.severity === 'error')) {
-        return emptyResult(input, issues, constants, requested);
+        return emptyResult(input, issues, constants);
     }
 
     const n = input.frameCount;
@@ -346,7 +342,7 @@ export function computePlanks(input: PlankingInput): PlankingResult {
     );
     issues.push(...placement.issues);
     if (placement.issues.some((i) => i.severity === 'error')) {
-        return emptyResult(input, issues, constants, requested);
+        return emptyResult(input, issues, constants);
     }
     const { hullLength, hullLengthSource, stemGap, sternGap, hullExtent } = placement;
     // x шпангоутов — от форштевня; если носового зазора нет, от первого шпангоута.
@@ -357,17 +353,7 @@ export function computePlanks(input: PlankingInput): PlankingResult {
         .sort((p, q) => p[0] - q[0])
         .map(([index, length]) => ({ x: xs[index - 1]!, y: length }));
 
-    let interpolation = requested;
-    if (interpolation === 'parabola' && anchors.length !== 3) {
-        interpolation = 'pchip';
-        issues.push({
-            severity: 'warning',
-            code: 'parabola_fallback',
-            message: 'A parabola needs exactly three measured frames; monotone cubic (PCHIP) is used instead.',
-            field: 'interpolation',
-        });
-    }
-    const curve = interpolation === 'parabola' ? parabola(anchors) : pchip(anchors);
+    const curve = pchip(anchors);
 
     for (const [index, length] of measured) {
         if (index !== input.midshipIndex && length > midLength + EPS) {
@@ -452,7 +438,6 @@ export function computePlanks(input: PlankingInput): PlankingResult {
         stemGap,
         sternGap,
         hullExtent,
-        interpolation,
         constants,
         spacings: ok ? placement.spacings : [],
         frames: ok ? frames : [],

@@ -51,7 +51,7 @@ test('the preset keeps entered spacings, hull length, method and constants', () 
     state = setSpacing(state, 2, 40);
     state = setSpacing(state, 5, 50);
     state = setMidship(state, 7);
-    state = { ...state, hullLength: 420, interpolation: 'parabola', plankWidth: 4.5 };
+    state = { ...state, hullLength: 420, plankWidth: 4.5 };
     state = { ...state, constants: { kH: 4.1, a: 1.15, b: 0.5, minWidth: 1.8 } };
 
     const parsed = parsePresetJson(serializePreset(buildPreset(state)));
@@ -113,7 +113,6 @@ test('defaults are filled for optional blocks', () => {
     assert.equal(parsed.ok, true);
     if (!parsed.ok) return;
     assert.equal(parsed.state.midshipIndex, 3);
-    assert.equal(parsed.state.interpolation, 'pchip');
     assert.deepEqual(parsed.state.constants, { ...DEFAULTS });
     assert.deepEqual(parsed.state.spacings, [null, null, null, null]);
 });
