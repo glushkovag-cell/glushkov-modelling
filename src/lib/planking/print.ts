@@ -72,37 +72,40 @@ export function stationAxis(result: PlankingResult, axis: PrintAxis = 'keel'): S
     }
 
     const { a, b } = result.constants;
-    const samples = 11;
-    const magnitudes: number[] = [];
-    for (let k = 0; k < samples; k += 1) {
-        const theta = (Math.PI / 2) * (k / (samples - 1));
-        magnitudes.push(Math.hypot((a / 2) * Math.sin(theta), b * (1 - Math.cos(theta))));
-    }
+    const halfBeam = a / 2;
+    const framesTop = frames.map((frame) => ({
+        x: frame.x,
+        y: halfBeam * frame.length,
+        z: b * frame.length,
+    }));
+    const firstTop = framesTop[0]!;
+    const lastTop = framesTop[framesTop.length - 1]!;
 
-    const step = (dx: number, dL: number): number => {
-        let sum = 0;
-        for (const magnitude of magnitudes) sum += Math.hypot(dx, dL * magnitude);
-        return sum / magnitudes.length;
-    };
+    // Верхняя рейка (sheer line): у форштевня и ахтерштевня полуширина 0,
+    // а высота равна высоте крайнего шпангоута. Одна и та же формула
+    // 3D-расстояния работает и для шагов, и для зазоров — отдельных формул нет.
+    const points = [
+        ...(result.stemGap > 0 ? [{ x: 0, y: 0, z: firstTop.z }] : []),
+        ...framesTop,
+        ...(result.sternGap > 0 ? [{ x: result.hullExtent, y: 0, z: lastTop.z }] : []),
+    ];
+    const start = result.stemGap > 0 ? 1 : 0;
+    const distance = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }) =>
+        Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z);
 
-    // На форштевне и ахтерштевне полуобвод равен нулю, а глубина (высота)
-    // сохраняется, поэтому зазор — гипотенуза из расстояния по килю и
-    // изменения полуширины a·L/2 у крайнего шпангоута. Это нижняя граница
-    // длины участка: считать его просто расстоянием по килю нельзя.
-    const halfBeam = result.constants.a / 2;
-    let total = result.stemGap > 0 ? Math.hypot(result.stemGap, halfBeam * frames[0]!.length) : 0;
-    positions[0] = total;
-    for (let i = 1; i < frames.length; i += 1) {
-        const dx = frames[i]!.x - frames[i - 1]!.x;
-        const dL = frames[i]!.length - frames[i - 1]!.length;
-        total += step(dx, dL);
-        positions[i] = total;
+    let total = 0;
+    const topPositions: number[] = [];
+    for (let i = 0; i < frames.length; i += 1) {
+        if (i > 0 || start === 1) {
+            total += distance(points[start + i - 1]!, points[start + i]!);
+        }
+        topPositions.push(total);
     }
     if (result.sternGap > 0) {
-        total += Math.hypot(result.sternGap, halfBeam * frames[frames.length - 1]!.length);
+        total += distance(points[start + frames.length - 1]!, points[start + frames.length]!);
     }
 
-    return { axis: 'surface', positions, total, factor: total / result.hullExtent };
+    return { axis: 'surface', positions: topPositions, total, factor: total / result.hullExtent };
 }
 
 export interface PrintTile {
@@ -356,7 +359,7 @@ function surfaceEstimate(stations: StationAxis, result: PlankingResult): string 
 /** Строка о режиме оси: для киля — пояснение, для развёртки — оценка. */
 function axisNote(stations: StationAxis, result: PlankingResult): string {
     return stations.axis === 'surface'
-        ? `Hull surface estimate: ${surfaceEstimate(stations, result)}; frame steps averaged over the plank bands, end gaps by the half-breadth.`
+        ? `Hull surface estimate: ${surfaceEstimate(stations, result)}; the template follows the top plank (sheer line).`
         : 'Stations along the keel, as in the table.';
 }
 
@@ -416,7 +419,7 @@ export function plankSvgDocument(
             rulerMarkup(margin, rulerY) +
             text(
                 stations.axis === 'surface'
-                    ? 'Measure the control ruler first. Stations follow the developed hull surface (approximate).'
+                    ? 'Measure the control ruler first. Stations follow the top plank (sheer line), approximate.'
                     : 'Measure the control ruler first. Length follows the frame stations along the keel.',
                 margin,
                 height - 3,
@@ -548,7 +551,7 @@ export function printPageSvg(
             (surfaceLine ? text(surfaceLine, 0, 81, 3.2, { fill: '#333' }) : '') +
             text(
                 stations.axis === 'surface'
-                    ? 'Stations follow the developed hull surface (approximate; not a substitute for measuring the model).'
+                    ? 'Stations follow the top plank (sheer line); approximate, not a substitute for measuring the model.'
                     : 'Length follows the frame stations along the keel, not the developed plank length.',
                 0,
                 height - 3,

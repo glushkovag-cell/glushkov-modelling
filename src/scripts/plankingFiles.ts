@@ -149,7 +149,7 @@ export function createFileActions(root: HTMLElement, options: FileActionsOptions
         if (!result || !result.ok) {
             axisNote.textContent =
                 axis === 'surface'
-                    ? '1:1 template: stations along the hull surface (estimated development).'
+                    ? '1:1 template: stations along the top plank (sheer line), estimated.'
                     : '1:1 template: stations along the keel, as in the table.';
             return;
         }
@@ -158,12 +158,12 @@ export function createFileActions(root: HTMLElement, options: FileActionsOptions
             axisNote.textContent = '1:1 template: stations along the keel, as in the table.';
             return;
         }
-        const extra = stations.total - result.hullLength;
+        const extra = stations.total - result.hullExtent;
         const percent = (stations.factor - 1) * 100;
         axisNote.textContent =
-            `1:1 template: stations along the hull surface — ` +
+            `1:1 template: along the top plank (sheer line) — ` +
             `${extra >= 0 ? '+' : '−'}${Math.abs(extra).toFixed(1)} mm ` +
-            `(${Math.abs(percent).toFixed(1)}%) against the keel, averaged over the plank bands.`;
+            `(${Math.abs(percent).toFixed(1)}%) against the keel.`;
     }
 
     for (const button of axisButtons) {
@@ -176,7 +176,7 @@ export function createFileActions(root: HTMLElement, options: FileActionsOptions
             clearErrors();
             setStatus(
                 axis === 'surface'
-                    ? '1:1 axis: along the hull surface (estimated development).'
+                    ? '1:1 axis: along the top plank (sheer line), estimated.'
                     : '1:1 axis: along the keel.',
             );
         });
@@ -277,7 +277,7 @@ export function createFileActions(root: HTMLElement, options: FileActionsOptions
         download(`planking-plank-1to1-${timestamp()}.svg`, content, 'image/svg+xml;charset=utf-8');
         setStatus(
             axis === 'surface'
-                ? 'Plank SVG (1:1) downloaded, stations along the hull surface.'
+                ? 'Plank SVG (1:1) downloaded, stations along the top plank (sheer line).'
                 : 'Plank SVG (1:1) downloaded, stations along the keel.',
         );
     });

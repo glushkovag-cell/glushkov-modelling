@@ -180,10 +180,32 @@ test('the surface SVG and print page use the developed length', () => {
     );
     assert.ok(svg.includes('Hull surface estimate:'));
     assert.ok(svg.includes('along the hull'));
-    assert.ok(svg.includes('developed hull surface'));
+    assert.ok(svg.includes('top plank (sheer line)'));
 
     const page = printPageSvg(result, printTiles(stations.total)[0]!, A4_LANDSCAPE, 'surface');
     assert.ok(page.includes('s = 0–273 mm along the hull surface (estimate)'));
     assert.ok(page.includes('Hull surface estimate:'));
     assert.equal(page.includes('along the keel'), false);
+});
+
+test('the surface axis follows the top plank and develops the end gaps with the same formula', () => {
+    const withGaps = computePlanks({ ...toInput(exampleState()), stemToFirst: 20, lastToStern: 10 });
+    assert.equal(withGaps.ok, true);
+    const stations = stationAxis(withGaps, 'surface');
+    const halfBeam = withGaps.constants.a / 2;
+    const depth = withGaps.constants.b;
+    const first = withGaps.frames[0]!;
+    const last = withGaps.frames[withGaps.frames.length - 1]!;
+
+    const expectedFirst = Math.hypot(withGaps.stemGap, halfBeam * first.length);
+    const expectedLast = Math.hypot(withGaps.sternGap, halfBeam * last.length);
+    const expectedStep = Math.hypot(
+        withGaps.frames[1]!.x - first.x,
+        halfBeam * (withGaps.frames[1]!.length - first.length),
+        depth * (withGaps.frames[1]!.length - first.length),
+    );
+
+    assert.ok(Math.abs(stations.positions[0]! - expectedFirst) < 1e-6, 'first gap');
+    assert.ok(Math.abs(stations.total - stations.positions.at(-1)! - expectedLast) < 1e-6, 'last gap');
+    assert.ok(Math.abs(stations.positions[1]! - stations.positions[0]! - expectedStep) < 1e-6, 'frame step');
 });
