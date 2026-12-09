@@ -142,36 +142,6 @@ const newsFlag = hasFreshNews(allNews);
               </div>
 
               <div class="pk-field">
-                <label class="pk-label" for="pk-stem-to-first">Stem to frame 1, mm</label>
-                <input
-                    class="pk-input"
-                    id="pk-stem-to-first"
-                    name="stemToFirst"
-                    type="text"
-                    inputmode="decimal"
-                    autocomplete="off"
-                    data-field="stemToFirst"
-                    placeholder="auto"
-                />
-                <p class="pk-hint">Empty = one frame spacing; 0 = the hull ends at frame 1.</p>
-              </div>
-
-              <div class="pk-field">
-                <label class="pk-label" for="pk-last-to-stern">Frame <span data-last-frame-label>11</span> to sternpost, mm</label>
-                <input
-                    class="pk-input"
-                    id="pk-last-to-stern"
-                    name="lastToStern"
-                    type="text"
-                    inputmode="decimal"
-                    autocomplete="off"
-                    data-field="lastToStern"
-                    placeholder="0"
-                />
-                <p class="pk-hint">0 = the hull ends at the last frame (transom).</p>
-              </div>
-
-              <div class="pk-field">
                 <span class="pk-label">Frame spacing</span>
                 <p class="pk-hint pk-hint--block" data-spacing-hint></p>
                 <button type="button" class="pk-button pk-button--ghost" data-clear-spacings>
@@ -386,7 +356,7 @@ const newsFlag = hasFreshNews(allNews);
             <table class="pk-table">
               <thead>
                 <tr>
-                  <th scope="col" class="pk-col-frame">Frame</th>
+                  <th scope="col" class="pk-col-frame">Frame / segment</th>
                   <th scope="col" class="pk-col-detail">Spacing, mm</th>
                   <th scope="col" class="pk-col-detail">x from stem, mm</th>
                   <th scope="col">Girth L, mm</th>
@@ -405,8 +375,10 @@ const newsFlag = hasFreshNews(allNews);
             w<sub>i</sub>&nbsp;=&nbsp;L<sub>i</sub>&nbsp;/&nbsp;N; taper
             t<sub>i</sub>&nbsp;=&nbsp;w&nbsp;−&nbsp;w<sub>i</sub> is taken off the upper
             edge. Typing a girth or a spacing fixes it; clearing the cell returns it
-            to the calculated value shown in grey. Spacing is the distance along
-            the keel to the next frame.
+            to the calculated value shown in grey. Each row is a segment: the
+            <em>stem–1</em> row holds the gap to the stem, <em>1–2 … 13–14</em> the
+            frame spacings, and the last row <em>n–stern</em> the gap to the
+            sternpost.
           </p>
         </div>
       </div>
