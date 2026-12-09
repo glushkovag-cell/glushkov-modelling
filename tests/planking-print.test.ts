@@ -14,7 +14,7 @@ import {
 import { exampleState, toInput } from '../src/lib/planking/state.ts';
 
 const result = computePlanks(toInput(exampleState()));
-const length = result.hullLength;
+const length = result.hullExtent;
 const pageWidth = A4_LANDSCAPE.pageWidthMm - A4_LANDSCAPE.marginMm * 2;
 const pageHeight = A4_LANDSCAPE.pageHeightMm - A4_LANDSCAPE.marginMm * 2;
 
@@ -103,11 +103,11 @@ test('each page lists only its own frames', () => {
     const label = (index: number) => `${index}: ${formatWidth(result.frames[index - 1]!.width)}`;
 
     assert.ok(first.includes(label(1)), 'page 1 shows frame 1');
-    assert.ok(first.includes(label(7)), 'page 1 shows frame 7');
-    assert.equal(first.includes(label(8)), false, 'page 1 must not show frame 8');
-    assert.ok(second.includes(label(8)), 'page 2 shows frame 8');
+    assert.ok(first.includes(label(6)), 'page 1 shows frame 6');
+    assert.equal(first.includes(label(7)), false, 'page 1 must not show frame 7');
+    assert.ok(second.includes(label(7)), 'page 2 shows frame 7');
     assert.ok(second.includes(label(11)), 'page 2 shows frame 11');
-    assert.equal(second.includes(label(7)), false, 'page 2 must not show frame 7');
+    assert.equal(second.includes(label(6)), false, 'page 2 must not show frame 6');
     assert.ok(first.includes('x = 0–273 mm'));
 });
 
@@ -127,16 +127,16 @@ test('stationAxis keeps the keel positions by default', () => {
         stations.positions,
         result.frames.map((frame) => frame.x),
     );
-    assert.equal(stations.total, result.hullLength);
+    assert.equal(stations.total, result.hullExtent);
     assert.equal(stations.factor, 1);
 });
 
 test('stationAxis develops the hull surface with a small monotone correction', () => {
     const stations = stationAxis(result, 'surface');
     assert.equal(stations.positions.length, result.frames.length);
-    assert.equal(stations.positions[0], 0);
-    assert.ok(Math.abs(stations.positions.at(-1)! - stations.total) < 1e-9);
-    assert.ok(stations.total > result.hullLength);
+    assert.equal(stations.positions[0], result.stemGap);
+    assert.ok(Math.abs(stations.positions.at(-1)! + result.sternGap - stations.total) < 1e-9);
+    assert.ok(stations.total > result.hullExtent);
     assert.ok(stations.factor > 1 && stations.factor < 1.05, `factor ${stations.factor}`);
     for (let i = 1; i < stations.positions.length; i += 1) {
         assert.ok(stations.positions[i]! > stations.positions[i - 1]!, `position ${i}`);
@@ -163,7 +163,7 @@ test('a sharper hull develops further and still covers every frame', () => {
     });
     const stations = stationAxis(sharp, 'surface');
     assert.ok(stations.factor > 1.01);
-    assert.ok(stations.total > sharp.hullLength);
+    assert.ok(stations.total > sharp.hullExtent);
     const tiles = printTiles(stations.total);
     assert.equal(tiles.at(-1)!.to, stations.total);
 });

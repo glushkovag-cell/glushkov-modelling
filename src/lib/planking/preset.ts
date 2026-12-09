@@ -14,7 +14,7 @@ import { DEFAULTS } from './constants.ts';
 import { defaultMidship, MAX_FRAMES, MIN_FRAMES, type PlankingFormState } from './state.ts';
 import type { InterpolationMethod, PlankingConstants } from './types.ts';
 
-export const PRESET_SCHEMA_VERSION = 1;
+export const PRESET_SCHEMA_VERSION = 2;
 
 export interface PresetFrame {
     /** Номер шпангоута, 1-based. */
@@ -37,6 +37,10 @@ export interface PlankingPreset {
     plankWidth: number | null;
     midshipIndex: number;
     hullLength: number | null;
+    /** Расстояние от форштевня до первого шпангоута; null — по умолчанию. */
+    stemToFirst: number | null;
+    /** Расстояние от последнего шпангоута до ахтерштевня; null — 0. */
+    lastToStern: number | null;
     interpolation: InterpolationMethod;
     constants: PlankingConstants;
     frames: PresetFrame[];
@@ -55,6 +59,11 @@ export type PresetParseResult =
 
 function positiveOrNull(value: number | null | undefined): number | null {
     return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** Неотрицательное число или null: 0 у зазоров — значимое значение. */
+function nonNegativeOrNull(value: number | null | undefined): number | null {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 /** Положительное конечное число или запасное значение константы. */
@@ -84,6 +93,8 @@ export function buildPreset(state: PlankingFormState): PlankingPreset {
         plankWidth: positiveOrNull(state.plankWidth),
         midshipIndex: state.midshipIndex,
         hullLength: positiveOrNull(state.hullLength),
+        stemToFirst: nonNegativeOrNull(state.stemToFirst),
+        lastToStern: nonNegativeOrNull(state.lastToStern),
         interpolation: state.interpolation,
         constants,
         frames: state.lengths.flatMap((length, i) => {
@@ -148,7 +159,7 @@ export function parsePresetJson(text: string): PresetParseResult {
             ],
         };
     }
-    if (version !== PRESET_SCHEMA_VERSION) {
+    if (version !== 1 && version !== PRESET_SCHEMA_VERSION) {
         return {
             ok: false,
             errors: [{ path: 'schemaVersion', message: `Unsupported preset schema ${version}.` }],
@@ -175,6 +186,20 @@ export function parsePresetJson(text: string): PresetParseResult {
     if (parsed.hullLength !== undefined && parsed.hullLength !== null) {
         if (isPositiveNumber(parsed.hullLength)) hullLength = parsed.hullLength;
         else fail('hullLength', 'Hull length must be a positive number.');
+    }
+
+    // Схема 1 не знала зазоров: корпус заканчивался шпангоутами.
+    let stemToFirst: number | null = version === 1 ? 0 : null;
+    let lastToStern: number | null = version === 1 ? 0 : null;
+    for (const key of ['stemToFirst', 'lastToStern'] as const) {
+        const raw = parsed[key];
+        if (raw === undefined || raw === null) continue;
+        if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) {
+            if (key === 'stemToFirst') stemToFirst = raw;
+            else lastToStern = raw;
+        } else {
+            fail(key, `${key === 'stemToFirst' ? 'Stem to first frame' : 'Last frame to sternpost'} must be zero or a positive number.`);
+        }
     }
 
     let interpolation: InterpolationMethod = 'pchip';
@@ -279,6 +304,8 @@ export function parsePresetJson(text: string): PresetParseResult {
         plankWidth,
         midshipIndex,
         hullLength,
+        stemToFirst,
+        lastToStern,
         interpolation,
         lengths,
         spacings,
@@ -293,6 +320,8 @@ export function parsePresetJson(text: string): PresetParseResult {
         plankWidth,
         midshipIndex,
         hullLength,
+        stemToFirst,
+        lastToStern,
         interpolation,
         constants,
         frames: [...measured.entries()]

@@ -201,7 +201,7 @@ export function fairHullCurve(
     options: { mandatory?: readonly Point[]; keepRatio?: number } = {},
 ): (x: number) => number {
     const sorted = [...points].sort((a, b) => a.x - b.x);
-    if (sorted.length < 5) return fairCurve(sorted);
+    if (sorted.length < 5 && !(options.mandatory && options.mandatory.length >= 2)) return fairCurve(sorted);
     const mandatory = (options.mandatory ?? [sorted[0]!, sorted[sorted.length - 1]!])
         .slice()
         .sort((a, b) => a.x - b.x)
@@ -236,6 +236,19 @@ export function sampleCurve(
     });
 }
 
+/**
+ * Обвод корпуса для шаблона и раскладки: за крайними шпангоутами обвод
+ * не продолжается — кромка идёт по ширине крайнего шпангоута, пока не
+ * закончится носовой или кормовой зазор.
+ */
+export function hullGirthCurve(result: PlankingResult): (x: number) => number {
+    const curve = curveOf(result);
+    const first = result.frames[0];
+    const last = result.frames[result.frames.length - 1];
+    if (!first || !last) return curve;
+    return (x) => (x <= first.x ? first.length : x >= last.x ? last.length : curve(x));
+}
+
 /** Путь по точкам в координатах SVG. */
 export function pathOf(points: readonly Sample[], close = false): string {
     if (points.length === 0) return '';
@@ -262,7 +275,7 @@ export function plankEdge(
     count = 160,
 ): Sample[] {
     const planks = result.plankCount;
-    return sampleCurve(curve, 0, result.hullLength, count).map((point) => ({
+    return sampleCurve(curve, 0, result.hullExtent, count).map((point) => ({
         x: point.x,
         y: point.y / planks,
     }));
@@ -289,7 +302,7 @@ export function seamCurves(
 ): Array<{ level: number; points: Sample[] }> {
     const planks = result.plankCount;
     if (!(planks > 0)) return [];
-    const base = sampleCurve(curve, 0, result.hullLength, count);
+    const base = sampleCurve(curve, 0, result.hullExtent, count);
     return seamLevels(planks, maxLines).map((level) => ({
         level,
         points: base.map((point) => ({ x: point.x, y: (point.y * level) / planks })),

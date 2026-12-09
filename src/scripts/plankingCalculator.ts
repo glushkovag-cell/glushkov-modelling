@@ -42,6 +42,8 @@ function init(container: HTMLElement): void {
     const plankWidthInput = $<HTMLInputElement>('[data-field="plankWidth"]');
     const midshipSelect = $<HTMLSelectElement>('[data-field="midshipIndex"]');
     const hullLengthInput = $<HTMLInputElement>('[data-field="hullLength"]');
+    const stemToFirstInput = $<HTMLInputElement>('[data-field="stemToFirst"]');
+    const lastToSternInput = $<HTMLInputElement>('[data-field="lastToStern"]');
     const interpolationSelect = $<HTMLSelectElement>('[data-field="interpolation"]');
     const anchorFirst = $<HTMLInputElement>('[data-anchor="first"]');
     const anchorMid = $<HTMLInputElement>('[data-anchor="mid"]');
@@ -140,6 +142,16 @@ function init(container: HTMLElement): void {
 
     hullLengthInput.addEventListener('input', () => {
         state = { ...state, hullLength: parseNumber(hullLengthInput.value) };
+        update();
+    });
+
+    stemToFirstInput.addEventListener('input', () => {
+        state = { ...state, stemToFirst: parseNumber(stemToFirstInput.value) };
+        update();
+    });
+
+    lastToSternInput.addEventListener('input', () => {
+        state = { ...state, lastToStern: parseNumber(lastToSternInput.value) };
         update();
     });
 
@@ -253,6 +265,8 @@ function init(container: HTMLElement): void {
         sync(plankWidthInput, state.plankWidth);
         midshipSelect.value = String(state.midshipIndex);
         sync(hullLengthInput, state.hullLength);
+        sync(stemToFirstInput, state.stemToFirst);
+        sync(lastToSternInput, state.lastToStern);
         interpolationSelect.value = state.interpolation;
         for (const input of constantInputs) {
             const key = input.dataset.constant as keyof PlankingConstants;
@@ -264,6 +278,8 @@ function init(container: HTMLElement): void {
         sync(anchorMid, state.lengths[state.midshipIndex - 1] ?? null);
         sync(anchorLast, state.lengths[state.frameCount - 1] ?? null);
         anchorLast.previousElementSibling!.textContent = `Last (${state.frameCount})`;
+        const lastFrameLabel = container.querySelector<HTMLElement>('[data-last-frame-label]');
+        if (lastFrameLabel) lastFrameLabel.textContent = String(state.frameCount);
         anchorFirst.previousElementSibling!.textContent = 'First (1)';
         midLabel.textContent = `Mid (${state.midshipIndex})`;
 
@@ -282,6 +298,8 @@ function init(container: HTMLElement): void {
             [plankWidthInput, (i) => i.field === 'plankWidth'],
             [midshipSelect, (i) => i.field === 'midshipIndex'],
             [hullLengthInput, (i) => i.field === 'hullLength' && i.severity === 'error'],
+            [stemToFirstInput, (i) => i.field === 'stemToFirst'],
+            [lastToSternInput, (i) => i.field === 'lastToStern'],
             [anchorFirst, (i) => isFrameError(i, 1)],
             [anchorMid, (i) => isFrameError(i, state.midshipIndex)],
             [anchorLast, (i) => isFrameError(i, state.frameCount)],
@@ -476,13 +494,14 @@ function summaryItem(label: string, value: string, unit?: string): HTMLElement {
 }
 
 function hullHintText(result: PlankingResult): string {
+    const total = `Stem to sternpost: ${formatLength(result.hullExtent)} mm.`;
     switch (result.hullLengthSource) {
         case 'estimated':
-            return `Estimated from the midship girth: ${formatLength(result.hullLength)} mm. Affects frame positions only.`;
+            return `Estimated from the midship girth: ${formatLength(result.hullLength)} mm between the first and last frames. ${total}`;
         case 'spacings':
-            return `Sum of spacings: ${formatLength(result.hullLength)} mm.`;
+            return `Sum of spacings: ${formatLength(result.hullLength)} mm between the first and last frames. ${total}`;
         default:
-            return '';
+            return total;
     }
 }
 

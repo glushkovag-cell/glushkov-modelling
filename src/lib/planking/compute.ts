@@ -72,8 +72,15 @@ function normalizeSpacings(frameCount: number, spacings: PlankingInput['spacings
 
 export interface ResolvedSpacings {
     spacings: SpacingResult[];
+    /** Расстояние между первым и последним шпангоутами, мм. */
     hullLength: number;
     hullLengthSource: HullLengthSource;
+    /** Расстояние от форштевня до первого шпангоута, мм. */
+    stemGap: number;
+    /** Расстояние от последнего шпангоута до ахтерштевня, мм. */
+    sternGap: number;
+    /** Полная длина от форштевня до ахтерштевня, мм. */
+    hullExtent: number;
     issues: PlankingIssue[];
 }
 
@@ -90,6 +97,8 @@ export function resolveSpacings(
     enteredHullLength: number | null | undefined,
     midshipLength: number,
     constants: PlankingConstants,
+    stemToFirst?: number | null,
+    lastToStern?: number | null,
 ): ResolvedSpacings {
     const issues: PlankingIssue[] = [];
     const gaps = normalizeSpacings(frameCount, spacings);
@@ -165,12 +174,20 @@ export function resolveSpacings(
         }
     }
 
+    // Носовой зазор по умолчанию — ещё один равномерный шаг, если
+    // расстояния между шпангоутами рассчитываются. Если все они введены,
+    // равномерного распределения нет: зазор 0, его вводят явно.
+    const stemGap = stemToFirst ?? (computedCount > 0 ? computedValue : 0);
+    const sternGap = lastToStern ?? 0;
     return {
         spacings: gaps.map((v) =>
             v === null ? { value: computedValue, source: 'computed' } : { value: v, source: 'entered' },
         ),
         hullLength,
         hullLengthSource,
+        stemGap,
+        sternGap,
+        hullExtent: stemGap + hullLength + sternGap,
         issues,
     };
 }
@@ -259,6 +276,17 @@ export function validate(input: PlankingInput): PlankingIssue[] {
         error('hull_length_invalid', 'Hull length must be a positive number.', { field: 'hullLength' });
     }
 
+    for (const [key, label] of [
+        ['stemToFirst', 'Stem to first frame'],
+        ['lastToStern', 'Last frame to sternpost'],
+    ] as const) {
+        const value = input[key];
+        if (value === undefined || value === null) continue;
+        if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+            error('gap_invalid', `${label} must be zero or a positive number.`, { field: key });
+        }
+    }
+
     const constants = resolveConstants(input.constants);
     for (const key of ['kH', 'a', 'b', 'minWidth'] as const) {
         if (!isPositive(constants[key])) {
@@ -283,6 +311,9 @@ function emptyResult(
         midshipIndex: input.midshipIndex,
         hullLength: 0,
         hullLengthSource: 'estimated',
+        stemGap: 0,
+        sternGap: 0,
+        hullExtent: 0,
         interpolation,
         constants,
         spacings: [],
@@ -304,13 +335,22 @@ export function computePlanks(input: PlankingInput): PlankingResult {
     const measured = new Map(input.measurements.map((m) => [m.index, m.length]));
     const midLength = measured.get(input.midshipIndex)!;
 
-    const placement = resolveSpacings(n, input.spacings, input.hullLength, midLength, constants);
+    const placement = resolveSpacings(
+        n,
+        input.spacings,
+        input.hullLength,
+        midLength,
+        constants,
+        input.stemToFirst,
+        input.lastToStern,
+    );
     issues.push(...placement.issues);
     if (placement.issues.some((i) => i.severity === 'error')) {
         return emptyResult(input, issues, constants, requested);
     }
-    const { hullLength, hullLengthSource } = placement;
-    const xs = framePositions(placement.spacings.map((g) => g.value));
+    const { hullLength, hullLengthSource, stemGap, sternGap, hullExtent } = placement;
+    // x шпангоутов — от форштевня; если носового зазора нет, от первого шпангоута.
+    const xs = framePositions(placement.spacings.map((g) => g.value)).map((x) => x + stemGap);
 
     // Опорные точки и интерполяция.
     const anchors: Point[] = [...measured.entries()]
@@ -409,6 +449,9 @@ export function computePlanks(input: PlankingInput): PlankingResult {
         midshipIndex: input.midshipIndex,
         hullLength,
         hullLengthSource,
+        stemGap,
+        sternGap,
+        hullExtent,
         interpolation,
         constants,
         spacings: ok ? placement.spacings : [],

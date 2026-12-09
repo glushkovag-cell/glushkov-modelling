@@ -46,6 +46,18 @@ export interface PlankingInput {
     spacings?: FrameSpacings;
     /** Расстояние от первого до последнего шпангоута H, мм. Если не задано — оценивается. */
     hullLength?: number | null;
+    /**
+     * Расстояние вдоль киля от форштевня до первого шпангоута, мм.
+     * null/undefined — по умолчанию один равномерный шаг между шпангоутами
+     * (если расстояния рассчитываются) или 0, если все они введены.
+     * 0 — корпус заканчивается первым шпангоутом.
+     */
+    stemToFirst?: number | null;
+    /**
+     * Расстояние от последнего шпангоута до ахтерштевня, мм.
+     * null/undefined — 0: корпус заканчивается последним шпангоутом (транец).
+     */
+    lastToStern?: number | null;
     /** Метод интерполяции; по умолчанию PCHIP. */
     interpolation?: InterpolationMethod;
     /** Переопределение констант; недостающие берутся из DEFAULTS. */
@@ -68,6 +80,7 @@ export type IssueCode =
     | 'hull_length_estimate_too_short'
     | 'computed_spacing_outlier'
     | 'hull_length_invalid'
+    | 'gap_invalid'
     | 'constant_invalid'
     | 'interpolated_nonpositive'
     | 'midship_not_max'
@@ -120,7 +133,7 @@ export type SpacingSource = 'entered' | 'computed';
 
 export interface FrameResult {
     index: number;
-    /** Положение вдоль киля от первого шпангоута, мм. */
+    /** Положение вдоль киля от форштевня (или от первого шпангоута), мм. */
     x: number;
     /** Длина вдоль шпангоута L_i, мм. */
     length: number;
@@ -147,8 +160,15 @@ export interface PlankingResult {
     plankCount: number;
     plankWidth: number;
     midshipIndex: number;
+    /** Расстояние между первым и последним шпангоутами, мм. */
     hullLength: number;
     hullLengthSource: HullLengthSource;
+    /** Расстояние от форштевня до первого шпангоута, мм. */
+    stemGap: number;
+    /** Расстояние от последнего шпангоута до ахтерштевня, мм. */
+    sternGap: number;
+    /** Полная длина от форштевня до ахтерштевня, мм. */
+    hullExtent: number;
     interpolation: InterpolationMethod;
     constants: PlankingConstants;
     /** n − 1 расстояний между шпангоутами. */

@@ -17,6 +17,10 @@ export interface PlankingFormState {
     plankWidth: number | null;
     midshipIndex: number;
     hullLength: number | null;
+    /** Расстояние от форштевня до первого шпангоута; null — по умолчанию. */
+    stemToFirst: number | null;
+    /** Расстояние от последнего шпангоута до ахтерштевня; null — 0. */
+    lastToStern: number | null;
     interpolation: InterpolationMethod;
     /** n значений; null — интерполяция. */
     lengths: Array<number | null>;
@@ -42,6 +46,8 @@ export function exampleState(): PlankingFormState {
         plankWidth: 5,
         midshipIndex: 6,
         hullLength: null,
+        stemToFirst: null,
+        lastToStern: null,
         interpolation: 'pchip',
         lengths,
         spacings: new Array(frameCount - 1).fill(null),
@@ -163,6 +169,8 @@ export function toInput(state: PlankingFormState): PlankingInput {
         measurements,
         spacings: state.spacings.slice(),
         hullLength: state.hullLength,
+        stemToFirst: state.stemToFirst,
+        lastToStern: state.lastToStern,
         interpolation: state.interpolation,
         constants: { ...state.constants },
     };

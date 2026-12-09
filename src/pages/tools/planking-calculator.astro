@@ -142,6 +142,36 @@ const newsFlag = hasFreshNews(allNews);
               </div>
 
               <div class="pk-field">
+                <label class="pk-label" for="pk-stem-to-first">Stem to frame 1, mm</label>
+                <input
+                    class="pk-input"
+                    id="pk-stem-to-first"
+                    name="stemToFirst"
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    data-field="stemToFirst"
+                    placeholder="auto"
+                />
+                <p class="pk-hint">Empty = one frame spacing; 0 = the hull ends at frame 1.</p>
+              </div>
+
+              <div class="pk-field">
+                <label class="pk-label" for="pk-last-to-stern">Frame <span data-last-frame-label>11</span> to sternpost, mm</label>
+                <input
+                    class="pk-input"
+                    id="pk-last-to-stern"
+                    name="lastToStern"
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    data-field="lastToStern"
+                    placeholder="0"
+                />
+                <p class="pk-hint">0 = the hull ends at the last frame (transom).</p>
+              </div>
+
+              <div class="pk-field">
                 <span class="pk-label">Frame spacing</span>
                 <p class="pk-hint pk-hint--block" data-spacing-hint></p>
                 <button type="button" class="pk-button pk-button--ghost" data-clear-spacings>
@@ -295,8 +325,9 @@ const newsFlag = hasFreshNews(allNews);
                 <span class="pk-chart__title">Half-breadth at every frame</span>
                 <span class="pk-chart__hint">
                   Estimated from the girth with the hull constants:
-                  B/2&nbsp;=&nbsp;a·L/2. The line is a fair hull curve through the first,
-                  last and midship frames; the faint dots are estimated values.
+                  B/2&nbsp;=&nbsp;a·L/2. The line is a fair hull curve through the stem and
+                  sternpost (when set), the first and last frames and the midship; the
+                  faint dots are estimated values.
                   Dragging a dot or using the arrow keys changes the girth
                   <strong>L</strong> — the other numbers are derived from it.
                 </span>
@@ -357,7 +388,7 @@ const newsFlag = hasFreshNews(allNews);
                 <tr>
                   <th scope="col" class="pk-col-frame">Frame</th>
                   <th scope="col" class="pk-col-detail">Spacing, mm</th>
-                  <th scope="col" class="pk-col-detail">x, mm</th>
+                  <th scope="col" class="pk-col-detail">x from stem, mm</th>
                   <th scope="col">Girth L, mm</th>
                   <th scope="col">Width w, mm</th>
                   <th scope="col">Taper t, mm</th>
@@ -999,6 +1030,7 @@ const newsFlag = hasFreshNews(allNews);
   .pk-chart__hint strong {
     color: var(--color-primary);
   }
+
 
   .pk-chart__plot {
     position: relative;

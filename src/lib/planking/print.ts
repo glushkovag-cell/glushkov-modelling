@@ -68,7 +68,7 @@ export function stationAxis(result: PlankingResult, axis: PrintAxis = 'keel'): S
     const frames = result.frames;
     const positions = frames.map((frame) => frame.x);
     if (axis === 'keel' || frames.length < 2) {
-        return { axis: 'keel', positions, total: result.hullLength, factor: 1 };
+        return { axis: 'keel', positions, total: result.hullExtent, factor: 1 };
     }
 
     const { a, b } = result.constants;
@@ -79,7 +79,10 @@ export function stationAxis(result: PlankingResult, axis: PrintAxis = 'keel'): S
         magnitudes.push(Math.hypot((a / 2) * Math.sin(theta), b * (1 - Math.cos(theta))));
     }
 
-    let total = 0;
+    // Носовой зазор до первого шпангоута: обвод на форштевне принят равным
+    // обводу первого шпангоута, поэтому участок идёт по килю без поправки.
+    let total = result.stemGap;
+    positions[0] = total;
     for (let i = 1; i < frames.length; i += 1) {
         const dx = frames[i]!.x - frames[i - 1]!.x;
         const dL = frames[i]!.length - frames[i - 1]!.length;
@@ -88,8 +91,10 @@ export function stationAxis(result: PlankingResult, axis: PrintAxis = 'keel'): S
         total += step / magnitudes.length;
         positions[i] = total;
     }
+    // Кормовой зазор — такой же прямой участок до ахтерштевня.
+    total += result.sternGap;
 
-    return { axis: 'surface', positions, total, factor: total / result.hullLength };
+    return { axis: 'surface', positions, total, factor: total / result.hullExtent };
 }
 
 export interface PrintTile {
@@ -194,13 +199,25 @@ function edgePoints(
     samples = 240,
 ): EdgePoint[] {
     const planks = Math.max(1, result.plankCount);
+    const frames = result.frames;
     const curve = curveOf(result);
+    const first = frames[0]!;
+    const last = frames[frames.length - 1]!;
+    // За форштевнем и ахтерштевнем обвод не продолжается: кромка планки
+    // идёт по ширине крайнего шпангоута, пока не закончится зазор.
+    const girthAt = (x: number): number => (x <= first.x ? first.length : x >= last.x ? last.length : curve(x));
     if (stations.axis === 'keel') {
-        return sampleCurve(curve, from, to, samples).map((point) => ({ x: point.x, y: point.y / planks }));
+        return sampleCurve(girthAt, from, to, samples).map((point) => ({ x: point.x, y: point.y / planks }));
     }
-    // Обратное отображение развёртки в положение вдоль киля.
-    const xOfS = pchip(stations.positions.map((position, i) => ({ x: position, y: result.frames[i]!.x })));
-    return sampleCurve((s) => curve(xOfS(s)), from, to, samples).map((point) => ({
+    // Обратное отображение развёртки в положение вдоль киля; крайние точки
+    // (форштевень и ахтерштевень) добавляют прямые участки зазоров.
+    const stationPoints = [
+        ...(result.stemGap > 0 ? [{ x: 0, y: 0 }] : []),
+        ...frames.map((frame, i) => ({ x: stations.positions[i]!, y: frame.x })),
+        ...(result.sternGap > 0 ? [{ x: stations.total, y: result.hullExtent }] : []),
+    ];
+    const xOfS = pchip(stationPoints);
+    return sampleCurve((s) => girthAt(xOfS(s)), from, to, samples).map((point) => ({
         x: point.x,
         y: point.y / planks,
     }));
@@ -321,13 +338,13 @@ function summaryLine(result: PlankingResult, stations: StationAxis): string {
     const length =
         stations.axis === 'surface'
             ? `${formatLength(stations.total)} mm along the hull`
-            : `${formatLength(result.hullLength)} mm along the keel`;
+            : `${formatLength(stations.total)} mm along the keel`;
     return `${result.plankCount} planks per side · stock ${formatWidth(result.plankWidth)} mm · ${length}`;
 }
 
 /** Прибавка развёртки к длине вдоль киля, мм и проценты. */
 function surfaceEstimate(stations: StationAxis, result: PlankingResult): string {
-    const extra = stations.total - result.hullLength;
+    const extra = stations.total - result.hullExtent;
     const percent = (stations.factor - 1) * 100;
     const sign = extra >= 0 ? '+' : '−';
     return `${sign}${formatLength(Math.abs(extra))} mm (${Math.abs(percent).toFixed(1)}% vs the keel)`;
