@@ -44,7 +44,7 @@ const newsFlag = hasFreshNews(allNews);
 
       <header class="tools-head">
         <span class="eyebrow">Workshop tools</span>
-        <h1>Planking calculator</h1>
+        <h1>Planking calculator <span class="pk-beta">beta</span></h1>
         <p class="tools-lede">
           Measure the girth along each frame from the keel to the sheer, enter
           your plank width, and get the number of planks per side and the width
@@ -1029,6 +1029,20 @@ const newsFlag = hasFreshNews(allNews);
 
   .pk-chart__hint strong {
     color: var(--color-primary);
+  }
+
+  .pk-beta {
+    display: inline-block;
+    margin-left: 0.45em;
+    padding: 0.12em 0.5em;
+    border: 1px solid var(--color-primary);
+    border-radius: 999px;
+    color: var(--color-primary);
+    font-size: 0.32em;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    vertical-align: 0.55em;
   }
 
 
