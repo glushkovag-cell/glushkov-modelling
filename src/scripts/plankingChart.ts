@@ -75,6 +75,10 @@ interface DragState {
     moved: boolean;
     /** Ось, замороженная на время жеста, чтобы точки не «убегали» от курсора. */
     axis: Axis;
+    /** Геометрия графика на момент нажатия: страница может прокрутиться. */
+    rect: { left: number; top: number; width: number; height: number };
+    hitWidth: number;
+    hitHeight: number;
     /** Сторона подсказки, выбранная в начале жеста: не перескакивает. */
     tipBelow: boolean;
     pending: number | null;
@@ -628,9 +632,11 @@ export function createCharts(root: HTMLElement, handlers: ChartHandlers): Charts
         // сохраняем текущую. Иначе при перетаскивании скачут и ось, и точка.
         const halfBeam = result.constants.a / 2;
         const dataMax = Math.max(1, ...result.frames.map((frame) => frame.length * halfBeam));
-        if (!displayAxis) displayAxis = niceAxis(0, dataMax * 1.06, 4);
+        // Запас сверху нужен для перетаскивания: иначе точка упирается в
+        // верх оси уже через несколько миллиметров.
+        if (!displayAxis) displayAxis = niceAxis(0, dataMax * 1.3, 4);
         const fits = dataMax <= displayAxis.max && dataMax >= displayAxis.max * 0.45;
-        const axis = drag?.axis ?? (fits ? displayAxis : niceAxis(0, dataMax * 1.06, 4));
+        const axis = drag?.axis ?? (fits ? displayAxis : niceAxis(0, dataMax * 1.3, 4));
         const curve = curveChart(result, width, axis);
         curveHit = curve.hit;
         displayAxis = axis;
@@ -726,11 +732,15 @@ export function createCharts(root: HTMLElement, handlers: ChartHandlers): Charts
 
     function userPoint(event: PointerEvent): { x: number; y: number } | null {
         if (!curveHit) return null;
-        const rect = curvePlot.getBoundingClientRect();
+        // На время жеста используем геометрию, снятую при нажатии: иначе
+        // прокрутка/сдвиг страницы меняют привязку и точка «скачет».
+        const rect = drag?.rect ?? curvePlot.getBoundingClientRect();
+        const hitWidth = drag?.hitWidth ?? curveHit.width;
+        const hitHeight = drag?.hitHeight ?? curveHit.height;
         if (rect.width === 0 || rect.height === 0) return null;
         return {
-            x: ((event.clientX - rect.left) / rect.width) * curveHit.width,
-            y: ((event.clientY - rect.top) / rect.height) * curveHit.height,
+            x: ((event.clientX - rect.left) / rect.width) * hitWidth,
+            y: ((event.clientY - rect.top) / rect.height) * hitHeight,
         };
     }
 
@@ -762,12 +772,16 @@ export function createCharts(root: HTMLElement, handlers: ChartHandlers): Charts
         const marker = curvePlot.querySelector<SVGElement>(`[data-marker="${index}"]`);
         const markerY = marker ? Number(marker.getAttribute('cy')) : 0;
         const ratioY = curvePlot.clientHeight / (curveHit.height || 1);
+        const rect = curvePlot.getBoundingClientRect();
         drag = {
             index,
             pointerId: event.pointerId,
             startY: event.clientY,
             moved: false,
             axis: lastAxis,
+            rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+            hitWidth: curveHit.width,
+            hitHeight: curveHit.height,
             tipBelow: markerY * ratioY <= curvePlot.clientHeight - 104,
             pending: null,
             scheduled: false,
