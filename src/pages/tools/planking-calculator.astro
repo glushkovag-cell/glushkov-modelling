@@ -285,14 +285,25 @@ const newsFlag = hasFreshNews(allNews);
                 data-chart="curve"
             >
               <figcaption class="pk-chart__cap">
-                <span class="pk-chart__title">Half-breadth at every frame</span>
+                <div class="pk-chart__cap-head">
+                  <span class="pk-chart__title">Half-breadth at every frame</span>
+                  <button
+                      type="button"
+                      class="pk-button pk-button--ghost pk-edit-points"
+                      data-edit-points
+                      aria-pressed="false"
+                  >
+                    Edit points
+                  </button>
+                </div>
                 <span class="pk-chart__hint">
                   Estimated from the girth with the hull constants:
                   B/2&nbsp;=&nbsp;a·L/2. The line is a fair hull curve through the stem and
                   sternpost (when set), the first and last frames and the midship; the
-                  faint dots are estimated values.
-                  Dragging a dot or using the arrow keys changes the girth
-                  <strong>L</strong> — the other numbers are derived from it.
+                  faint dots are estimated values. Click a dot to see its girth and
+                  derived values; press <strong>Edit points</strong> (or focus a dot and
+                  use the arrow keys) to change <strong>L</strong> — the other numbers
+                  are derived from it.
                 </span>
               </figcaption>
               <div class="pk-chart__plot" data-chart-plot="curve"></div>
@@ -978,6 +989,28 @@ const newsFlag = hasFreshNews(allNews);
     align-items: flex-start;
     gap: 2px;
     margin: 0 0 6px;
+  }
+
+  .pk-chart__cap-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .pk-edit-points {
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    font-size: 0.75rem;
+  }
+
+  .pk-charts[data-editing='true'] .pk-dot {
+    opacity: 0.65;
+  }
+
+  .pk-charts[data-editing='true'] .pk-hit {
+    cursor: ns-resize;
   }
 
   .pk-chart__title {

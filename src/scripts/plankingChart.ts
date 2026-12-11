@@ -75,6 +75,8 @@ interface DragState {
     moved: boolean;
     /** Ось, замороженная на время жеста, чтобы точки не «убегали» от курсора. */
     axis: Axis;
+    /** Сторона подсказки, выбранная в начале жеста: не перескакивает. */
+    tipBelow: boolean;
     pending: number | null;
     scheduled: boolean;
 }
@@ -189,15 +191,20 @@ function curveChart(
     result: PlankingResult,
     width: number,
     axisOverride?: Axis,
-): { markup: string; hit: CurveHit } {
+): { markup: string; hit: CurveHit; axis: Axis } {
     const W = Math.max(MIN_WIDTH, Math.round(width));
     const narrow = W < 560;
-    const height = narrow ? 236 : 258;
     const left = narrow ? 38 : 46;
     const right = 14;
     const top = 14;
     const bottom = 38;
-    const box: Box = { left, top, width: W - left - right, height: height - top - bottom };
+    // Пропорция плана корпуса: ширина/высота ~2.8. На узком экране высота
+    // не раздувается, а уменьшается вместе с шириной (с нижним пределом
+    // для удобства перетаскивания).
+    const plotWidth = W - left - right;
+    const plotHeight = Math.round(Math.min(210, Math.max(120, plotWidth / 2.9)));
+    const height = top + plotHeight + bottom;
+    const box: Box = { left, top, width: plotWidth, height: plotHeight };
 
     // Ось ординат — оценка полуширины корпуса: B/2 = a·L/2 по константам.
     const halfBeam = result.constants.a / 2;
@@ -356,7 +363,7 @@ function curveChart(
         },
     };
 
-    return { markup, hit };
+    return { markup, hit, axis };
 }
 
 // --- Планка --------------------------------------------------------------
@@ -571,10 +578,24 @@ export function createCharts(root: HTMLElement, handlers: ChartHandlers): Charts
     let curveHit: CurveHit | null = null;
     let selected: number | null = null;
     let drag: DragState | null = null;
-    /** Ось кривой из последней отрисовки: её замораживает жест. */
+    /** Текущая ось кривой: сохраняется между перерисовками, чтобы не «прыгал» масштаб. */
+    let displayAxis: Axis | null = null;
     let lastAxis: Axis = niceAxis(0, 1);
+    let editing = false;
     let paintQueued = false;
     let lastRootWidth = -1;
+
+    const editButton = root.querySelector<HTMLButtonElement>('[data-edit-points]');
+    function setEditing(next: boolean): void {
+        editing = next;
+        if (editButton) {
+            editButton.setAttribute('aria-pressed', String(editing));
+            editButton.textContent = editing ? 'Lock points' : 'Edit points';
+        }
+        section.dataset.editing = String(editing);
+    }
+    editButton?.addEventListener('click', () => setEditing(!editing));
+    setEditing(false);
 
     // --- Отрисовка ------------------------------------------------------
 
@@ -603,9 +624,17 @@ export function createCharts(root: HTMLElement, handlers: ChartHandlers): Charts
                 ? Number(activeElement.getAttribute('data-frame'))
                 : null;
 
-        const curve = curveChart(result, width, drag?.axis);
+        // Ось не пересчитывается на каждом шаге: пока данные помещаются,
+        // сохраняем текущую. Иначе при перетаскивании скачут и ось, и точка.
+        const halfBeam = result.constants.a / 2;
+        const dataMax = Math.max(1, ...result.frames.map((frame) => frame.length * halfBeam));
+        if (!displayAxis) displayAxis = niceAxis(0, dataMax * 1.06, 4);
+        const fits = dataMax <= displayAxis.max && dataMax >= displayAxis.max * 0.45;
+        const axis = drag?.axis ?? (fits ? displayAxis : niceAxis(0, dataMax * 1.06, 4));
+        const curve = curveChart(result, width, axis);
         curveHit = curve.hit;
-        lastAxis = drag?.axis ?? niceAxis(0, Math.max(1, ...result.frames.map((frame) => frame.length)) * 1.06, 4);
+        displayAxis = axis;
+        lastAxis = axis;
         const plank = plankChart(result, width);
         const layout = layoutChart(result, width);
 
@@ -673,10 +702,13 @@ export function createCharts(root: HTMLElement, handlers: ChartHandlers): Charts
         const ratioY = curvePlot.clientHeight / curveHit.height || 1;
         const x = Math.min(Math.max(cx * ratioX, 72), Math.max(72, curvePlot.clientWidth - 72));
         const y = cy * ratioY;
-        // Подсказка стала выше (L + расчётные строки): отступ под неё больше.
-        tip.dataset.below = y > curvePlot.clientHeight - 104 ? 'false' : 'true';
+        // Сторона подсказки фиксируется на время жеста, чтобы она не
+        // перескакивала с «выше точки» на «ниже точки».
+        const below = drag?.tipBelow ?? y <= curvePlot.clientHeight - 104;
+        tip.dataset.below = String(below);
         tip.style.left = `${x}px`;
-        tip.style.top = `${y + (tip.dataset.below === 'true' ? 14 : -84)}px`;
+        const top = y + (below ? 14 : -84);
+        tip.style.top = `${Math.max(2, Math.min(top, curvePlot.clientHeight - 92))}px`;
     }
 
     function hideTip(): void {
@@ -724,14 +756,19 @@ export function createCharts(root: HTMLElement, handlers: ChartHandlers): Charts
             select(null);
             return;
         }
-        event.preventDefault();
         select(index);
+        if (!editing) return;
+        event.preventDefault();
+        const marker = curvePlot.querySelector<SVGElement>(`[data-marker="${index}"]`);
+        const markerY = marker ? Number(marker.getAttribute('cy')) : 0;
+        const ratioY = curvePlot.clientHeight / (curveHit.height || 1);
         drag = {
             index,
             pointerId: event.pointerId,
             startY: event.clientY,
             moved: false,
             axis: lastAxis,
+            tipBelow: markerY * ratioY <= curvePlot.clientHeight - 104,
             pending: null,
             scheduled: false,
         };
@@ -747,6 +784,7 @@ export function createCharts(root: HTMLElement, handlers: ChartHandlers): Charts
     curvePlot.addEventListener(
         'touchstart',
         (event) => {
+            if (!editing) return;
             const target = event.target;
             if (target instanceof Element && target.closest('.pk-hit')) event.preventDefault();
         },
