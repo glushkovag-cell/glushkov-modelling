@@ -1,4 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { config } from "./lib/config.js";
+import { instrumentToolCalls } from "./lib/usage-log.js";
 import { registerListBuilds } from "./tools/list-builds.js";
 import { registerListModelSlugs } from "./tools/list-model-slugs.js";
 import { registerGetProjectStatus } from "./tools/get-project-status.js";
@@ -27,10 +29,13 @@ export function createMcpServer(): McpServer {
   const server = new McpServer(
     {
       name: "glushkov-modelling-mcp-server",
-      version: "0.6.1",
+      version: "0.7.0",
     },
     { capabilities: { tools: {} } },
   );
+
+  // До регистрации инструментов: обёртка перехватывает registerTool.
+  instrumentToolCalls(server, { enabled: config.usageLogEnabled });
 
   registerListBuilds(server);
   registerListModelSlugs(server);

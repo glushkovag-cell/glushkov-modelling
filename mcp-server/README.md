@@ -76,6 +76,18 @@ Glushkov Modelling repository:
 
 [Browse the MCP server source](https://github.com/glushkovag-cell/glushkov-modelling/tree/main/mcp-server)
 
+## Usage logging
+
+The hosted service records one line per tool call to measure which tools
+are used: the tool name, time, duration, whether the call returned an
+error, and the values of identifier-like arguments (for example a model
+slug, build status, page limit or rigging profile id).
+
+Not recorded: anything that identifies the client or user (tokens,
+client ids, user ids, IP addresses, User-Agent), and the text of
+free-form arguments such as search queries or titles — only the
+argument name is kept for those.
+
 ## Questions and feedback
 
 For service information and connection guidance, start with the
