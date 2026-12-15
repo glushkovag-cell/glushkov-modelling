@@ -12,7 +12,8 @@
     "start": "node build/index.js",
     "dev": "tsc -p tsconfig.json --watch",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "usage-report": "node scripts/mcp-usage-report.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",

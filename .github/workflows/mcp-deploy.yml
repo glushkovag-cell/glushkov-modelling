@@ -55,6 +55,9 @@ jobs:
       # Base URL of the rigging-diameter calculator Worker (Cloudflare).
       RIGGING_API_BASE_URL: https://rigging-api.glushkov-modelling.com
 
+      # Tool-call usage log for analytics (src/lib/usage-log.ts): on | off.
+      MCP_USAGE_LOG: "on"
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -119,6 +122,13 @@ jobs:
             package.json package-lock.json \
             "${DEPLOY_USER}@${DEPLOY_HOST}:${MCP_DEPLOY_PATH}/"
 
+      - name: Deploy usage report script
+        run: |
+          rsync -az --delete \
+            -e "ssh -p ${DEPLOY_PORT} -i ~/.ssh/github_actions_deploy -o StrictHostKeyChecking=yes" \
+            scripts/ \
+            "${DEPLOY_USER}@${DEPLOY_HOST}:${MCP_DEPLOY_PATH}/scripts/"
+
       - name: Update .env on VPS
         shell: bash
         run: |
@@ -148,6 +158,7 @@ jobs:
           check_value OAUTH_RESOURCE_METADATA_URI "$OAUTH_RESOURCE_METADATA_URI"
           check_value ROPE_API_BASE_URL "$ROPE_API_BASE_URL"
           check_value RIGGING_API_BASE_URL "$RIGGING_API_BASE_URL"
+          check_value MCP_USAGE_LOG "$MCP_USAGE_LOG"
 
           ssh -p "${DEPLOY_PORT}" \
             -i ~/.ssh/github_actions_deploy \
@@ -181,6 +192,7 @@ jobs:
           OAUTH_RESOURCE_METADATA_URI=${OAUTH_RESOURCE_METADATA_URI}
           ROPE_API_BASE_URL=${ROPE_API_BASE_URL}
           RIGGING_API_BASE_URL=${RIGGING_API_BASE_URL}
+          MCP_USAGE_LOG=${MCP_USAGE_LOG}
           EOF
 
       - name: Install production dependencies on VPS
