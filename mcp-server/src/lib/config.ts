@@ -69,6 +69,14 @@ export const config = {
     "https://rigging-api.glushkov-modelling.com",
   ).replace(/\/$/, ""),
 
+  // Базовый URL JSON API калькулятора ширины планки обшивки (Cloudflare
+  // Worker planking-calculator-worker). Worker импортирует ядро страницы
+  // /tools/planking-calculator, поэтому расчёты в MCP и на сайте совпадают.
+  plankingApiBaseUrl: optionalEnv(
+    "PLANKING_API_BASE_URL",
+    "https://planking-api.glushkov-modelling.com",
+  ).replace(/\/$/, ""),
+
   // Журнал вызовов инструментов для аналитики (src/lib/usage-log.ts).
   // По умолчанию включён; MCP_USAGE_LOG=off отключает запись без правки кода.
   usageLogEnabled: optionalEnv("MCP_USAGE_LOG", "on").trim().toLowerCase() !== "off",

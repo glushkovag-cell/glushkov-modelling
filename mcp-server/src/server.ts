@@ -17,6 +17,9 @@ import { registerListRopeThreads } from "./tools/list-rope-threads.js";
 import { registerListRiggingProfiles } from "./tools/list-rigging-profiles.js";
 import { registerGetRiggingProfile } from "./tools/get-rigging-profile.js";
 import { registerCalculateRiggingDiameters } from "./tools/calculate-rigging-diameters.js";
+import { registerGetPlankingCalculatorGuide } from "./tools/get-planking-calculator-guide.js";
+import { registerCalculatePlanking } from "./tools/calculate-planking.js";
+import { registerGetPlankingPlankTemplate } from "./tools/get-planking-plank-template.js";
 
 /**
  * Создаёт новый экземпляр McpServer с зарегистрированными read-only
@@ -29,7 +32,7 @@ export function createMcpServer(): McpServer {
   const server = new McpServer(
     {
       name: "glushkov-modelling-mcp-server",
-      version: "0.7.0",
+      version: "0.8.0",
     },
     { capabilities: { tools: {} } },
   );
@@ -53,6 +56,9 @@ export function createMcpServer(): McpServer {
   registerListRiggingProfiles(server);
   registerGetRiggingProfile(server);
   registerCalculateRiggingDiameters(server);
+  registerGetPlankingCalculatorGuide(server);
+  registerCalculatePlanking(server);
+  registerGetPlankingPlankTemplate(server);
 
   return server;
 }

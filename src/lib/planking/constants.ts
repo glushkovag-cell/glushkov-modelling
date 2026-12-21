@@ -17,6 +17,13 @@
 
 import type { PlankingConstants } from './types.ts';
 
+/**
+ * Версия алгоритма расчёта. Меняется, когда при тех же входах меняются
+ * числа результата (формулы, интерполяция, правила расстановки). Её
+ * сообщает API калькулятора (planking-calculator-worker) и MCP-сервер.
+ */
+export const PLANKING_ALGORITHM_VERSION = '1.0.0';
+
 export interface HullSample {
     name: string;
     /** Длина по орудийной или верхней палубе, футы. */

@@ -32,7 +32,7 @@ function csvCell(value: string): string {
 }
 
 /** Примечание без префикса «Frame N:» — строка таблицы уже про этот шпангоут. */
-function noteText(issue: PlankingIssue): string {
+export function noteText(issue: PlankingIssue): string {
     return issue.message.replace(/^Frame \d+:\s*/, '');
 }
 

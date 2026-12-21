@@ -267,7 +267,7 @@ describe("get_build_details measurements", () => {
         const { client, close } = await connect();
         const { tools } = await client.listTools();
 
-        expect(tools).toHaveLength(16);
+        expect(tools).toHaveLength(19);
         const details = tools.find((tool) => tool.name === "get_build_details");
         expect(details?.description).toContain("measurements");
         expect(details?.description).toContain("modelLength");

@@ -207,4 +207,63 @@ describe("MCP server tools", () => {
         await client.close();
         await server.close();
     });
+
+    it("registers the planking calculator tools and forwards calls to the Worker", async () => {
+        const server = createMcpServer();
+        const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+        const client = new Client({ name: "planking-tools-test", version: "1.0.0" });
+        await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+        const { tools } = await client.listTools();
+        const byName = new Map(tools.map((tool) => [tool.name, tool]));
+        for (const name of ["get_planking_calculator_guide", "calculate_planking", "get_planking_plank_template"]) {
+            expect(byName.has(name)).toBe(true);
+        }
+        expect(byName.get("calculate_planking")?.description).toContain("ceil(midship girth / plank width)");
+        const templateProps = Object.keys(byName.get("get_planking_plank_template")?.inputSchema.properties ?? {});
+        expect(templateProps).toEqual(expect.arrayContaining(["axis", "measurements", "preset", "csv"]));
+
+        const requests: Array<{ url: string; body: unknown }> = [];
+        vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+            const body = init.body ? JSON.parse(String(init.body)) : null;
+            requests.push({ url, body });
+            if (url.endsWith("/calculate")) {
+                return Response.json({
+                    apiVersion: "1", algorithmVersion: "1.0.0", source: "input", ok: true,
+                    summary: { plankCount: 18 }, table: { columns: [], rows: [] }, issues: [], importNotes: [],
+                    input: body.input, preset: { schemaVersion: 2 }, result: {}, calculatorUrl: "https://site/tools/planking-calculator",
+                });
+            }
+            return Response.json({
+                apiVersion: "1", algorithmVersion: "1.0.0", axis: body.axis, templateLengthMm: 215, keelLengthMm: 215,
+                surfaceFactor: 1, stationsMm: [10, 30], plankCount: 18, plankWidthMm: 5, svg: "<svg/>", issues: [],
+            });
+        }));
+
+        const hull = {
+            frameCount: 3, plankWidth: 5, midshipIndex: 2,
+            measurements: [{ frame: 1, girth: 40 }, { frame: 2, girth: 88 }, { frame: 3, girth: 50 }],
+            spacings: [{ afterFrame: 2, spacing: 30 }],
+        };
+        const calc: any = await client.callTool({ name: "calculate_planking", arguments: hull });
+        expect(calc.isError).toBeFalsy();
+        const data = JSON.parse(calc.content[0].text);
+        expect(data.summary.plankCount).toBe(18);
+        expect(data.preset).toEqual({ schemaVersion: 2 });
+        expect(data.result).toBeUndefined();
+        expect(requests[0].body).toMatchObject({
+            input: { measurements: [{ index: 1, length: 40 }, { index: 2, length: 88 }, { index: 3, length: 50 }], spacings: [null, 30] },
+        });
+
+        const template: any = await client.callTool({ name: "get_planking_plank_template", arguments: { ...hull, axis: "surface" } });
+        expect(requests[1].body).toMatchObject({ axis: "surface" });
+        expect(template.content[1]).toMatchObject({ type: "resource", resource: { mimeType: "image/svg+xml", text: "<svg/>" } });
+
+        const bad: any = await client.callTool({ name: "calculate_planking", arguments: { frameCount: 3 } });
+        expect(bad.isError).toBe(true);
+        expect(requests).toHaveLength(2);
+
+        await client.close();
+        await server.close();
+    });
 });

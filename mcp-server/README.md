@@ -1,7 +1,7 @@
 # Glushkov Modelling MCP
 
 MCP access to the Glushkov Modelling ship-model archive: build logs,
-tutorials, photo galleries, content search, and rigging calculators.
+tutorials, photo galleries, content search, and rigging and planking calculators.
 
 The server connects compatible AI assistants to the published content
 of Glushkov Modelling, helping users explore ship-modelling projects
@@ -41,6 +41,9 @@ on the AI Hub.
 - Rigging diameter estimates for a whole model — standing and running
   rigging, bowsprit, anchor and gun ropes — using the same calculation
   core as the [rigging diameters tool](https://www.glushkov-modelling.com/tools/rigging-diameters).
+- Hull planking: plank count and the width of each plank at every frame,
+  stealer and drop-plank suggestions and a 1:1 SVG plank template, using
+  the same calculation core as the [planking width calculator](https://www.glushkov-modelling.com/tools/planking-calculator).
 
 ## Example questions
 
@@ -53,6 +56,8 @@ Once connected, try asking your assistant:
 - “Show me photographs from a modelling project.”
 - “Help me calculate a rope diameter for my model’s scale.”
 - “Estimate the rigging diameters for my 1:65 Santa Maria with an 8 mm mainmast.”
+- “My hull has 14 frames, the midship girth is 96 mm and my strips are 5 mm wide — how wide should each plank be at every frame?”
+- “Make a 1:1 plank template I can print for this hull.”
 
 These are example requests, not tool names. The assistant determines
 which available tools to use.
