@@ -22,6 +22,9 @@ const inputSchema = {
     .describe("resource (default): the SVG as an embedded image/svg+xml resource. text: the SVG markup as a second text block, for clients without resource support."),
 };
 
+/** Длины в сводке — до 0,1 мм, как `xMm` в таблице; SVG остаётся неокруглённым. */
+const roundMm = (value: number): number => Math.round(value * 10) / 10;
+
 export function registerGetPlankingPlankTemplate(server: McpServer): void {
   server.registerTool(
     "get_planking_plank_template",
@@ -56,6 +59,9 @@ export function registerGetPlankingPlankTemplate(server: McpServer): void {
       const fileName = `plank-template-${axis}-${Math.round(data.templateLengthMm)}mm.svg`;
       const text = JSON.stringify({
         ...summary,
+        templateLengthMm: roundMm(data.templateLengthMm),
+        keelLengthMm: roundMm(data.keelLengthMm),
+        stationsMm: data.stationsMm.map((station) => ({ ...station, positionMm: roundMm(station.positionMm) })),
         fileName,
         printHint: "Save the SVG, print at 100% (no fit-to-page) and check that the control ruler measures 100 mm.",
       });

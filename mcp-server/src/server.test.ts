@@ -235,8 +235,8 @@ describe("MCP server tools", () => {
                 });
             }
             return Response.json({
-                apiVersion: "1", algorithmVersion: "1.0.0", axis: body.axis, templateLengthMm: 215, keelLengthMm: 215,
-                surfaceFactor: 1, stationsMm: [10, 30], plankCount: 18, plankWidthMm: 5, svg: "<svg/>", issues: [],
+                apiVersion: "1", algorithmVersion: "1.0.0", axis: body.axis, templateLengthMm: 432.69599999999997, keelLengthMm: 406.24,
+                surfaceFactor: 1.065, stationsMm: [{ frame: 1, positionMm: 39.336 }, { frame: 2, positionMm: 236.01600000000002 }], plankCount: 18, plankWidthMm: 5, svg: "<svg/>", issues: [],
             });
         }));
 
@@ -258,6 +258,13 @@ describe("MCP server tools", () => {
         const template: any = await client.callTool({ name: "get_planking_plank_template", arguments: { ...hull, axis: "surface" } });
         expect(requests[1].body).toMatchObject({ axis: "surface" });
         expect(template.content[1]).toMatchObject({ type: "resource", resource: { mimeType: "image/svg+xml", text: "<svg/>" } });
+        const templateSummary = JSON.parse(template.content[0].text);
+        expect(templateSummary).toMatchObject({
+            templateLengthMm: 432.7,
+            keelLengthMm: 406.2,
+            stationsMm: [{ frame: 1, positionMm: 39.3 }, { frame: 2, positionMm: 236 }],
+            fileName: "plank-template-surface-433mm.svg",
+        });
 
         const bad: any = await client.callTool({ name: "calculate_planking", arguments: { frameCount: 3 } });
         expect(bad.isError).toBe(true);

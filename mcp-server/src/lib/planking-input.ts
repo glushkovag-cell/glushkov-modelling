@@ -27,9 +27,9 @@ export const plankingInputSchema = {
   frameCount: z.number().int().min(3).max(MAX_FRAMES).optional()
     .describe("Number of frames n (3–60). Required unless preset or csv is given; with preset/csv it overrides the imported value."),
   plankWidth: z.number().finite().positive().optional()
-    .describe("Width w of the available plank strip, mm. Required unless preset or csv is given."),
+    .describe("Width w of the available plank strip, mm. Required with fields and with csv (the page's CSV has no plank width); optional with preset, where it overrides the saved value."),
   midshipIndex: z.number().int().min(2).max(MAX_FRAMES - 1).optional()
-    .describe("Index m of the midship (widest) frame, 1 < m < n. Required unless preset or csv is given."),
+    .describe("Index m of the midship (widest) frame, 1 < m < n. Required with fields; optional with preset (overrides the saved value) and with csv, where it defaults to the middle frame round((n + 1) / 2) — pass it when the midship is elsewhere."),
   measurements: z
     .array(z.object({
       frame: z.number().int().min(1).max(MAX_FRAMES).describe("Frame index, 1-based from the bow."),
@@ -57,7 +57,7 @@ export const plankingInputSchema = {
   preset: z.union([z.string().min(1), z.record(z.string(), z.unknown())]).optional()
     .describe("A preset saved on the calculator page (schema v2), as a JSON object or its text. Other scalar fields override preset values."),
   csv: z.string().min(1).max(60_000).optional()
-    .describe("A table exported from the calculator page (CSV with the page's header). Other scalar fields override imported values."),
+    .describe("A table exported from the calculator page (CSV with the page's header). The CSV holds frames, girths and spacings only: plankWidth is required, midshipIndex defaults to the middle frame, other scalar fields override imported values."),
 };
 
 export type PlankingToolArgs = {

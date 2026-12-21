@@ -61,7 +61,7 @@ export function registerCalculatePlanking(server: McpServer): void {
         "Read-only calculation. Computes the planking of a model hull with the same core as glushkov-modelling.com/tools/planking-calculator: " +
         "plank count per side N = ceil(midship girth / plank width), plank width and taper at every frame, frame positions along the keel, " +
         "stealer and drop-plank suggestions, warnings. Give the hull as fields (frameCount, plankWidth, midshipIndex, measurements of frame girths in mm, " +
-        "optional spacings and gaps), or as a preset JSON or CSV exported from the page (scalar fields then override imported values). " +
+        "optional spacings and gaps), or as a preset JSON or CSV exported from the page (scalar fields then override imported values; a CSV has no plank width, so pass plankWidth with it). " +
         "Unmeasured frames are interpolated (PCHIP); spacings that are not given are distributed evenly. All lengths are mm of the model. " +
         "Invalid input returns isError with issue codes and fields. Call get_planking_calculator_guide first for measuring rules and an example.",
       inputSchema,

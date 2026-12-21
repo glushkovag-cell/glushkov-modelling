@@ -32,7 +32,7 @@ export function createMcpServer(): McpServer {
   const server = new McpServer(
     {
       name: "glushkov-modelling-mcp-server",
-      version: "0.8.0",
+      version: "0.8.1",
     },
     { capabilities: { tools: {} } },
   );
