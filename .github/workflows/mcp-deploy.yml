@@ -8,6 +8,7 @@ on:
       - 'mcp-server/**'
       # Тест паритета MCP (mcp-server/test) сверяет узлы с формой сайта.
       - 'src/lib/rigging/**'
+      - 'src/lib/planking/**'
       - '.github/workflows/mcp-deploy.yml'
   workflow_dispatch:
 
@@ -54,6 +55,7 @@ jobs:
 
       # Base URL of the rigging-diameter calculator Worker (Cloudflare).
       RIGGING_API_BASE_URL: https://rigging-api.glushkov-modelling.com
+      PLANKING_API_BASE_URL: https://planking-api.glushkov-modelling.com
 
       # Tool-call usage log for analytics (src/lib/usage-log.ts): on | off.
       MCP_USAGE_LOG: "on"
@@ -158,6 +160,7 @@ jobs:
           check_value OAUTH_RESOURCE_METADATA_URI "$OAUTH_RESOURCE_METADATA_URI"
           check_value ROPE_API_BASE_URL "$ROPE_API_BASE_URL"
           check_value RIGGING_API_BASE_URL "$RIGGING_API_BASE_URL"
+          check_value PLANKING_API_BASE_URL "$PLANKING_API_BASE_URL"
           check_value MCP_USAGE_LOG "$MCP_USAGE_LOG"
 
           ssh -p "${DEPLOY_PORT}" \
@@ -192,6 +195,7 @@ jobs:
           OAUTH_RESOURCE_METADATA_URI=${OAUTH_RESOURCE_METADATA_URI}
           ROPE_API_BASE_URL=${ROPE_API_BASE_URL}
           RIGGING_API_BASE_URL=${RIGGING_API_BASE_URL}
+          PLANKING_API_BASE_URL=${PLANKING_API_BASE_URL}
           MCP_USAGE_LOG=${MCP_USAGE_LOG}
           EOF
 

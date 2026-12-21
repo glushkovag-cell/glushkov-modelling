@@ -215,3 +215,12 @@
 `tests/planking-print.test.ts` — разбиение на листы, инвариант 1:1, уникальные узоры, подписи своего листа, контрольная линейка, произвольный формат бумаги, положения шпангоутов на развёртке и зависимость поправки от полноты корпуса.
 
 Всего 310 тестов; `astro check` и сборка чистые. Проверено в Chrome на 1400 и 390 px, в том числе импорт файлов через диалог, автосохранение после перезагрузки, переключение оси шаблона (417,36 → 418,18 мм) и PDF с контрольной линейкой.
+
+## MCP и API
+
+Ядро доступно агентам через Cloudflare Worker `planking-calculator-worker`
+(`https://planking-api.glushkov-modelling.com/api/planking/v1/*`) и три
+инструмента MCP-сервера: `get_planking_calculator_guide`, `calculate_planking`,
+`get_planking_plank_template`. Подробности — [mcp.md](./mcp.md) и
+[README Worker'а](../../planking-calculator-worker/README.md). Версия
+алгоритма — `PLANKING_ALGORITHM_VERSION` (`1.0.0`).
