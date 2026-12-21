@@ -43,7 +43,7 @@ get_planking_calculator_guide → calculate_planking → get_planking_plank_temp
 | `hullLength`, `stemToFirst`, `lastToStern` | мм; `null` или отсутствие — как пустое поле на странице |
 | `constants` | `kH`, `a`, `b`, `minWidth`; на число реек не влияют |
 | `preset` | пресет страницы (schema v2), объект или текст |
-| `csv` | таблица, выгруженная со страницы |
+| `csv` | таблица, выгруженная со страницы; ширины рейки в ней нет — `plankWidth` обязателен |
 | `detail` | `table` (по умолчанию) или `full` — плюс неокруглённый `result` и `input` |
 | `includePreset` | по умолчанию `true` |
 | `includeCsv` | по умолчанию `false` |
@@ -51,6 +51,12 @@ get_planking_calculator_guide → calculate_planking → get_planking_plank_temp
 С `preset`/`csv` скалярные поля уходят в `settings` и переопределяют
 импортированные значения; `measurements` и `spacings` вместе с ними —
 ошибка. `spacings` разворачиваются в массив длины `n − 1` с `null`.
+
+CSV страницы содержит только шпангоуты, обхваты и расстояния, поэтому с `csv`
+нужно передать `plankWidth` — без него Worker вернёт `plank_width_invalid`.
+`midshipIndex` с `csv` по умолчанию — средний шпангоут `round((n + 1) / 2)`;
+если мидель в другом месте, его надо указать. Пресет хранит оба значения,
+и с `preset` они необязательны.
 
 Ответ: `summary`, `table` (`columns` + `rows`, округлено как на странице),
 `issues`, `importNotes`, `preset` (сохранить как `.json` → Import на странице),
@@ -67,7 +73,9 @@ get_planking_calculator_guide → calculate_planking → get_planking_plank_temp
 | `svgDelivery` | `resource` (по умолчанию) — встроенный ресурс `image/svg+xml`; `text` — SVG вторым текстовым блоком |
 
 Первый блок — JSON: `templateLengthMm`, `keelLengthMm`, `surfaceFactor`,
-`stationsMm`, `plankCount`, `plankWidthMm`, `issues`, `fileName`. SVG — в
+`stationsMm`, `plankCount`, `plankWidthMm`, `issues`, `fileName`. Длины
+(`templateLengthMm`, `keelLengthMm`, `stationsMm[].positionMm`) округлены до
+0,1 мм, как `xMm` в таблице; SVG строит Worker по неокруглённым значениям. SVG — в
 миллиметрах, печатать в масштабе 100% и проверить контрольную линейку 100 мм.
 
 ## Паритет с сайтом
